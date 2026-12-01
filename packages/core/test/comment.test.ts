@@ -233,5 +233,10 @@ describe("comment caps", () => {
     const forced = exportComment(result, cmp, { suite: "big", maxGroups: 10_000, maxFlaky: 10_000, maxEvidence: 10_000 });
     expect(forced.length).toBeLessThan(COMMENT_MAX_CHARS);
     expect(forced).toContain("## CI Failure Triage · `big`");
+    // A job summary allows more: the same caps fit under a larger limit.
+    const summary = exportComment(result, cmp, { suite: "big", maxGroups: 200, maxFlaky: 200, maxEvidence: 10, maxChars: 900_000 });
+    expect(summary.length).toBeGreaterThan(COMMENT_MAX_CHARS);
+    expect(summary.length).toBeLessThan(900_000);
+    expect((summary.match(/<details>/g) ?? []).length).toBe(10);
   });
 });

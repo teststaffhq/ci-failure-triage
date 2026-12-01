@@ -308,6 +308,8 @@ export interface CommentOptions {
   runUrl?: string | null;
   /** The run's counts and test results were sent to the team's TestStaff portal (the footer says so). */
   portalPost?: boolean;
+  /** The comment's size limit: `COMMENT_MAX_CHARS` by default (a job summary can allow more). */
+  maxChars?: number;
   /** Groups per table (10), flaky tests (10), groups with their evidence (3). */
   maxGroups?: number;
   maxFlaky?: number;
@@ -393,9 +395,11 @@ interface Caps {
  * branch; the flaky tests with their run strips; notes; the footer. `comparison` is `compareWithHistory`'s answer for
  * the result's latest run. Every string from a report sits in a code span (tables: `|` escaped) or a fenced block, so
  * nothing from a report renders as a link, image, mention or HTML; patterns are masked (`display`). Caps keep it
- * under `COMMENT_MAX_CHARS`: 10 groups per table, 10 flaky tests, evidence for 3 groups, then fewer until it fits.
+ * under `COMMENT_MAX_CHARS` (or `maxChars`): 10 groups per table, 10 flaky tests, evidence for 3 groups, then fewer
+ * until it fits.
  */
 export function exportComment(result: Result, comparison: HistoryComparison, options: CommentOptions = {}): string {
+  const limit = options.maxChars ?? COMMENT_MAX_CHARS;
   const first: Caps = { groups: options.maxGroups ?? 10, flaky: options.maxFlaky ?? 10, evidence: options.maxEvidence ?? 3 };
   const steps: Caps[] = [first, { ...first, evidence: Math.min(first.evidence, 1) }, { groups: 5, flaky: 5, evidence: 0 }, { groups: 1, flaky: 1, evidence: 0 }, { groups: 0, flaky: 0, evidence: 0 }];
   let md = "";
@@ -405,7 +409,7 @@ export function exportComment(result: Result, comparison: HistoryComparison, opt
       flaky: Math.min(caps.flaky, first.flaky),
       evidence: Math.min(caps.evidence, first.evidence),
     });
-    if (md.length < COMMENT_MAX_CHARS) break;
+    if (md.length < limit) break;
   }
   return md;
 }
