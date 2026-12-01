@@ -1,5 +1,5 @@
 name: CI Failure Triage
-description: Groups test failures by cause, flags new ones and flaky tests, and keeps one pull-request comment per suite. Fixed rules, no AI.
+description: Groups test failures by cause, flags new failures and flaky tests, and comments on pull requests. Fixed rules, no AI.
 author: TestStaff
 branding:
   icon: layers

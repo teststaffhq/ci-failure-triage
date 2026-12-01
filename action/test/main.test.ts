@@ -299,6 +299,10 @@ describe("inputs, outputs and the exit", () => {
     expect(section("inputs").sort()).toEqual(["attribution", "comment", "fail-on", "github-token", "history-runs", "reports", "save-history", "suite"]);
     expect(section("outputs").sort()).toEqual(["failed-tests", "flaky-tests", "groups", "new-groups", "report-json"]);
     expect(yml).toMatch(/using: node24/);
+    // GitHub Marketplace refuses a description of 125 characters or more.
+    const description = yml.match(/^description: (.+)$/m)![1]!;
+    expect(description.length).toBeLessThan(125);
+    expect(yml).toMatch(/^name: CI Failure Triage$/m);
     expect(yml).toMatch(/main: dist\/index\.js/);
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
     expect(pkg.version).toBe(ACTION_VERSION);

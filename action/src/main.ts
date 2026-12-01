@@ -34,7 +34,7 @@ import { InputError, readActionInputs, type ActionInputs } from "./inputs";
  * through `Deps`, so the tests run it with a stubbed API and cache.
  */
 
-export const ACTION_VERSION = "1.0.0";
+export const ACTION_VERSION = "1.0.1";
 
 export interface Cache {
   /** False where the runner has no cache service (some GitHub Enterprise Server setups). */

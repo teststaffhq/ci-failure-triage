@@ -1,4 +1,4 @@
-// ci-failure-triage action 1.0.0 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
+// ci-failure-triage action 1.0.1 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
 import { createRequire as __ctCreateRequire } from "node:module";
 const require = __ctCreateRequire(import.meta.url);
 var __create = Object.create;
@@ -72854,7 +72854,7 @@ function readActionInputs(get) {
 }
 
 // src/main.ts
-var ACTION_VERSION = "1.0.0";
+var ACTION_VERSION = "1.0.1";
 var HISTORY_DIR = ".ci-failure-triage";
 var SUMMARY_MAX_BYTES = 1e6;
 var SUMMARY_TOP_CHARS = 3e5;
