@@ -38,6 +38,7 @@ jobs:
           reports: |
             fixtures/playwright/report-shard1.json
             fixtures/playwright/report-shard2.json
+            fixtures/junit/surefire-reruns.xml
           # A manual run on main also adds to the history (pushes to main always do).
           save-history: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'true' || 'auto' }}
       - name: Check its outputs
