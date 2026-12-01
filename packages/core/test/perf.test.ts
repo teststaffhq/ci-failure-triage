@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { analyze } from "../src/index";
+import { analyze, compareWithHistory, emptyHistory, historyEntry, type HistoryRun, type HistoryStatus } from "../src/index";
 
 /**
- * A generated 10,000-test report within a fixed time (2 s in CI). The measured value is printed. It runs alone
+ * A generated 10,000-test report within a fixed time (2 s in CI).
+ * And the history comparison of such a run with 50 runs (1 s). The measured value is printed. It runs alone
  * (`pnpm test:perf`, its own CI step), not in `pnpm test`: next to other suites the wall clock measures contention.
  */
 
@@ -70,5 +71,29 @@ describe("performance", () => {
     expect(r.summary.failed_tests).toBe(1_000);
     expect(r.summary.flaky_tests).toBe(200);
     expect(ms).toBeLessThan(2_000);
+  });
+
+  it("compares a 10,000-test run with 50 runs of history within 1 s", async () => {
+    const data = new TextEncoder().encode(bigReport(10_000));
+    const r = await analyze([{ name: "big.json", data }], { runs: "single", commit: "abcdef1234567" });
+    const entry = historyEntry(r, { id: "0-1" });
+    const letters: HistoryStatus[] = ["P", "P", "P", "F", "R", "S"];
+    // Built directly: 10,000 tests × 50 runs is over the 5 MB a saved file keeps (sized for 2,000 tests × 50 runs).
+    const h = emptyHistory("e2e");
+    for (let i = 1; i <= 50; i++) {
+      const tests: Record<string, HistoryStatus> = {};
+      let k = 0;
+      for (const key of Object.keys(entry.tests)) tests[key] = letters[(k++ + i) % letters.length]!;
+      const run: HistoryRun = { id: `${i}-1`, commit: i % 2 ? "abcdef1234567" : "1234567abcdef", at: null, tests, groups: i % 3 ? entry.groups : [] };
+      h.runs.push(run);
+    }
+    expect(h.runs).toHaveLength(50);
+    const start = performance.now();
+    const c = compareWithHistory(r, h, { window: 50 });
+    const ms = performance.now() - start;
+    console.log(`[triage perf] compare 10,000 tests with 50 runs: ${c.flaky.length} flaky, ${c.clusters.length} groups: ${ms.toFixed(0)} ms`);
+    expect(c.comparedRuns).toBe(50);
+    expect(c.flaky.length).toBeGreaterThan(0);
+    expect(ms).toBeLessThan(1_000);
   });
 });

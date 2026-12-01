@@ -198,6 +198,12 @@ export interface Cluster {
   testKeys: string[];
   /** The distinct templates of the members (for "why grouped"). */
   memberTemplates: string[];
+  /**
+   * Cause fingerprints: each tier-A member's key (error type + template, plus the test's file for a generic template)
+   * hashed, sorted. They name a cause across runs without its text (history files hold them); FINGERPRINT_VERSION
+   * changes whenever they would.
+   */
+  fingerprints: string[];
   newInLatest: boolean;
   notInLatest: boolean;
 }
@@ -278,6 +284,16 @@ export interface InputFile {
 export interface AnalyzeOptions {
   /** Run ids in the order the visitor set; runs not listed follow in the default order. */
   runOrder?: string[];
+  /**
+   * How reports become runs. `auto` (the default, the page's rule): each report is a run, Playwright shards of one run
+   * merged. `single`: every report read is one run (the files of one CI job), duplicate tests read as attempts.
+   */
+  runs?: "auto" | "single";
+  /**
+   * The commit of every run, overriding the reports' own (a CI job knows its commit better than a reporter, which may
+   * record a pull request's merge commit). Hex, 7–64 characters; anything else is ignored.
+   */
+  commit?: string | null;
 }
 
 export interface Progress {

@@ -52,7 +52,13 @@ describe("dist", () => {
       expect(built.exportJson(b)).toBe(source.exportJson(a));
       expect(built.exportMarkdown(b)).toBe(source.exportMarkdown(a));
       expect(built.exportPrompt(b)).toBe(source.exportPrompt(a));
+      // History: the same entry and comparison (fingerprints and keys from the built engine equal the source's).
+      const entry = source.historyEntry(a, { id: "1-1" });
+      expect(built.historyEntry(b, { id: "1-1" })).toEqual(entry);
+      const h = source.appendHistory(source.emptyHistory("e2e"), entry);
+      expect(built.compareWithHistory(b, h)).toEqual(source.compareWithHistory(a, h));
     }
+    expect(built.FINGERPRINT_VERSION).toBe(source.FINGERPRINT_VERSION);
   });
 
   it("the limits entry carries the same numbers", async () => {

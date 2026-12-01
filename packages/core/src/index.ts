@@ -7,7 +7,7 @@ import { ParseError } from "./parse/types";
 import { buildRuns, orderRuns, type LoadedReport } from "./runs";
 import { decodeText, isZip, readReport, UnsupportedError } from "./sniff";
 import { buildSummary, flakyHeadline, headline } from "./summary";
-import { hash } from "./util";
+import { commitFrom, hash } from "./util";
 import { readZip } from "./zip";
 
 /**
@@ -17,7 +17,7 @@ import { readZip } from "./zip";
  *   const result = await analyze([{ name, lastModified, data }], {}, onProgress);
  */
 
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
 
 export * from "./model";
 export { LIMITS, THRESHOLDS } from "./limits";
@@ -27,6 +27,29 @@ export { ATTRIBUTION, CATEGORY_NAMES, LABEL_NAMES, exportJson, exportMarkdown, e
 export { SUMMARY_KEYS, summaryParams } from "./summary";
 export { HINT_TEXT } from "./flaky";
 export { UNSUPPORTED_LOOKS_LIKE } from "./messages";
+export { FINGERPRINT_VERSION } from "./cluster";
+export {
+  HISTORY_SCHEMA,
+  HISTORY_MAX_RUNS,
+  HISTORY_MAX_BYTES,
+  appendHistory,
+  cleanSuite,
+  compareWithHistory,
+  emptyHistory,
+  historyEntry,
+  parseHistory,
+  serializeHistory,
+} from "./history";
+export type {
+  ClusterComparison,
+  FlakyComparison,
+  History,
+  HistoryComparison,
+  HistoryEntryMeta,
+  HistoryProblem,
+  HistoryRun,
+  HistoryStatus,
+} from "./history";
 
 interface Pending {
   name: string;
@@ -95,8 +118,11 @@ export async function analyze(files: InputFile[], options: AnalyzeOptions = {}, 
     read({ name: f.name, fileTime, dropIndex: i * 10_000, data: f.data });
   }
   onProgress?.({ phase: "analyze", done: files.length, total: files.length });
-  const built = buildRuns(loaded);
-  const result = derive(built.runs, built.tests, [...issues, ...built.issues], options);
+  const built = buildRuns(loaded, options.runs === "single" ? "single" : "auto");
+  // A commit given by the caller (the CI job's) wins over the reports' own.
+  const commit = options.commit ? commitFrom(options.commit) : null;
+  const runs = commit ? built.runs.map((r) => ({ ...r, commit })) : built.runs;
+  const result = derive(runs, built.tests, [...issues, ...built.issues], options);
   onProgress?.({ phase: "done", done: files.length, total: files.length });
   return result;
 }

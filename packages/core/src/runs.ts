@@ -22,7 +22,9 @@ interface Group {
   members: LoadedReport[];
 }
 
-function shardGroups(loaded: LoadedReport[]): Group[] {
+function shardGroups(loaded: LoadedReport[], mode: "auto" | "single"): Group[] {
+  // One CI job is one run: every report it wrote (one XML per class or project, one JSON per shard) in one group.
+  if (mode === "single") return loaded.length ? [{ members: [...loaded] }] : [];
   const groups: Group[] = [];
   const sharded = loaded
     .filter((l) => l.report.format === "playwright-json" && l.report.shard && l.report.startedAt !== null)
@@ -93,11 +95,11 @@ function notice(code: NoticeCode, detail?: string): Notice {
   return { code, message: noticeMessage(code, detail) };
 }
 
-export function buildRuns(loaded: LoadedReport[]): { runs: Run[]; tests: TestResult[]; issues: FileIssue[] } {
+export function buildRuns(loaded: LoadedReport[], mode: "auto" | "single" = "auto"): { runs: Run[]; tests: TestResult[]; issues: FileIssue[] } {
   const issues: FileIssue[] = [];
   const drafts: { run: Run; tests: TestResult[]; dropIndex: number }[] = [];
 
-  for (const group of shardGroups(loaded)) {
+  for (const group of shardGroups(loaded, mode)) {
     const members = [...group.members].sort((a, b) => (a.report.shard?.current ?? 0) - (b.report.shard?.current ?? 0) || compareStrings(a.file, b.file));
     const id = "r" + hash(members.map((m) => m.contentHash).sort().join("|"));
     const format: Format = members[0]!.report.format;

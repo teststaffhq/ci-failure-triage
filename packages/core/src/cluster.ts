@@ -12,6 +12,22 @@ import { compareStrings, hash } from "./util";
  * Edges are decided between tier-A groups only, so the components (and every id) do not depend on input order.
  */
 
+/**
+ * The version of the cause fingerprints. It changes whenever the masks, the templates, the tier-A key or the hash
+ * change, so a fingerprint saved by another version is never compared with today's (history files record it).
+ */
+export const FINGERPRINT_VERSION = 1;
+
+/** The tier-A key of a failed attempt: error type + template, plus the test's file for a generic template. */
+export function causeKey(errorType: string | null, template: string, generic: boolean, file: string): string {
+  return generic ? `g\u0000${errorType ?? ""}\u0000${template}\u0000${file}` : `a\u0000${errorType ?? ""}\u0000${template}`;
+}
+
+/** A cause fingerprint: the tier-A key hashed (14 hex digits). */
+export function causeFingerprint(key: string): string {
+  return hash(key);
+}
+
 interface Item {
   test: TestResult;
   attempt: Attempt;
@@ -117,9 +133,7 @@ export function clusterFailures(runs: Run[], tests: TestResult[]): ClusterOutput
         generic = isGeneric(attempt.template);
         genericOf.set(attempt.template, generic);
       }
-      const key = generic
-        ? `g\u0000${attempt.errorType ?? ""}\u0000${attempt.template}\u0000${test.file}`
-        : `a\u0000${attempt.errorType ?? ""}\u0000${attempt.template}`;
+      const key = causeKey(attempt.errorType, attempt.template, generic, test.file);
       let g = groupsByKey.get(key);
       if (!g) {
         g = { key, template: attempt.template, errorType: attempt.errorType, generic, items: [], category: "other", tokens: [], set: [], helpers: new Set() };
@@ -345,6 +359,7 @@ export function clusterFailures(runs: Run[], tests: TestResult[]): ClusterOutput
       examples,
       testKeys,
       memberTemplates: templates,
+      fingerprints: members.map((g) => causeFingerprint(g.key)).sort(),
       newInLatest: runs.length >= 2 && seen[0]?.runId === latest,
       notInLatest: runs.length >= 2 && seen[seen.length - 1]?.runId !== latest,
     });

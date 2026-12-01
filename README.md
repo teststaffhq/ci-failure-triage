@@ -39,6 +39,12 @@ flaky and intermittent tests, the failures by file, and a summary. `exportMarkdo
 (a redacted prompt with templates and counts, no test names unless you ask) turn it into text. It runs in Node 22 or
 later and in browsers, including a Web Worker.
 
+For CI, `analyze(files, { runs: "single", commit })` reads every report of a job as one run and records the job's
+commit. `historyEntry(result, { id })` turns that run into a history entry with hashes only (test keys, status
+letters, cause fingerprints, commit and time; no names, messages or paths), `appendHistory` and `serializeHistory`
+keep the last 50 runs in a small JSON file, and `compareWithHistory(result, history)` says which failure groups are
+new and which tests flaked (passed on a retry, or failed and passed on one commit) over the last runs.
+
 ## How it decides
 
 - **Normalize.** Each failure's message is cleaned (ANSI codes, runner noise) and masked into a template: URLs,
@@ -63,7 +69,8 @@ the tests in [`packages/core/test`](packages/core/test) pin the output for each 
 | Zero dependencies, no install scripts | [`package.test.ts`](packages/core/test/package.test.ts), and CI installs the packed tarball into an empty project ([`pack-smoke.mjs`](scripts/pack-smoke.mjs)) |
 | The package on npm was built from this repository | npm provenance: the package page links the workflow run and commit that published it ([`release.yml`](.github/workflows/release.yml)) |
 | Deterministic results | [`golden.test.ts`](packages/core/test/golden.test.ts) |
-| A 10,000-test report in under 2 seconds | [`perf.test.ts`](packages/core/test/perf.test.ts), its own CI step |
+| A 10,000-test report in under 2 seconds; its comparison with 50 runs of history in under 1 second | [`perf.test.ts`](packages/core/test/perf.test.ts), its own CI step |
+| History files hold hashes only, no names, messages or paths | [`history.test.ts`](packages/core/test/history.test.ts) |
 
 ## Develop
 
