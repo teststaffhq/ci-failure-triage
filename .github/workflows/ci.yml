@@ -43,6 +43,8 @@ jobs:
         run: |
           if [ -n "$(git status --porcelain -- dist)" ]; then
             git status --short -- dist
+            git diff --stat -- dist
+            git diff -U1 -- dist | head -n 120
             echo "::error::dist/ differs from what action/ builds to: run 'pnpm build' and commit dist/."
             exit 1
           fi
