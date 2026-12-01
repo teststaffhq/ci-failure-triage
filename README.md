@@ -82,8 +82,9 @@ of `packages/core/test/__golden__/`; review it, then update with `pnpm --filter 
 
 **Releases.** Bump `version` in `packages/core/package.json` and `ENGINE_VERSION` in `packages/core/src/index.ts`
 (a test keeps them equal), add a line to [`packages/core/CHANGELOG.md`](packages/core/CHANGELOG.md), then push a tag
-`core-vX.Y.Z`. The release workflow runs every check again and publishes with npm trusted publishing: no npm token is
-stored, and npm records provenance.
+`core-vX.Y.Z` on the merged commit of `main`. The release workflow refuses a tag on any other commit, runs every check
+again and packs the tarball in one job; a second job, the only one allowed to request npm's publish credential,
+publishes that tarball with npm trusted publishing: no npm token is stored, and npm records provenance.
 
 ## Security
 
