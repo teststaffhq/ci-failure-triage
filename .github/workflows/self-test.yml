@@ -34,8 +34,10 @@ jobs:
         uses: ./
         with:
           suite: self-test
+          # Two shards of one Playwright run: failures in three groups, a retry flake, skipped tests.
           reports: |
-            fixtures/playwright/report-ci.json
+            fixtures/playwright/report-shard1.json
+            fixtures/playwright/report-shard2.json
           # A manual run on main also adds to the history (pushes to main always do).
           save-history: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'true' || 'auto' }}
       - name: Check its outputs
