@@ -1,5 +1,16 @@
 # Changelog: @teststaff/ci-failure-triage-core
 
+## 1.2.0 (2026-12-01)
+
+For the GitHub Action. Results and the existing exports are unchanged (the JSON differs only in `engine_version`).
+
+- `exportComment(result, comparison, options)`: the pull-request comment of a CI run compared with its history, as
+  Markdown. A hidden marker per suite (`commentMarker`), the groups new in the pull request (evidence collapsed) and
+  those seen before on the default branch, flaky tests with their run strips, notes and a footer (attribution on by
+  default). Every report string sits in a code span or a fenced block (`|` escaped in tables), so nothing from a
+  report renders as a link, image, mention or HTML. Caps: 10 groups per table, 10 flaky tests, evidence for 3 groups,
+  then fewer until the comment is under `COMMENT_MAX_CHARS` (61,000).
+
 ## 1.1.0 (2026-12-01)
 
 For CI: the command-line tool and the GitHub Action build on these. Results for the same input are unchanged (the

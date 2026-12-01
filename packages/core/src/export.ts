@@ -1,9 +1,11 @@
-import type { Category, Cluster, FlakyLabel, Result, Status } from "./model";
+import { cleanSuite, type FlakyComparison, type HistoryComparison, type HistoryStatus } from "./history";
+import type { Category, Cluster, FlakyLabel, Result, Status, TestResult } from "./model";
 import { ruleLabel } from "./normalize";
 
 /**
- * Exports: issue-ready Markdown, the engine's JSON (per-test part in the ingest `tests[]` shape) and
- * a redacted prompt (templates and counts only). The attribution line is on by default.
+ * Exports: issue-ready Markdown, the engine's JSON (per-test part in the ingest `tests[]` shape), a redacted prompt
+ * (templates and counts only) and the pull-request comment of a CI run compared with its history. The attribution
+ * line is on by default.
  */
 
 export const ATTRIBUTION = "Triaged with TestStaff CI Failure Triage · https://teststaff.com/tools/ci-failure-triage";
@@ -281,4 +283,272 @@ export function exportPrompt(result: Result, options: PromptOptions = {}): strin
     out.push("");
   }
   return out.join("\n").trimEnd() + "\n";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The pull-request comment (CI): one run compared with the history of the default branch.
+
+/** A comment stays under this many characters (GitHub allows 65,536; the rest is room for a later summary). */
+export const COMMENT_MAX_CHARS = 61_000;
+
+/** The comment's hidden first line: one comment per suite is found by it and edited in place. */
+export function commentMarker(suite: string | null | undefined): string {
+  return `<!-- ci-failure-triage:${cleanSuite(suite)} -->`;
+}
+
+export interface CommentOptions {
+  /** The suite's name (reduced by `cleanSuite`); "tests" by default. */
+  suite?: string | null;
+  attribution?: boolean;
+  /** The branch the history comes from; "main" by default. */
+  branch?: string | null;
+  /** A pull request ("New in this pull request", the default) or a push ("New in this run"). */
+  event?: "pull_request" | "push";
+  /** The CI run's page: "N more in the job summary" links there. Only an https URL is used. */
+  runUrl?: string | null;
+  /** The run's counts and test results were sent to the team's TestStaff portal (the footer says so). */
+  portalPost?: boolean;
+  /** Groups per table (10), flaky tests (10), groups with their evidence (3). */
+  maxGroups?: number;
+  maxFlaky?: number;
+  maxEvidence?: number;
+}
+
+/** □ passed · ⬒ passed on a retry · ■ failed · · not run (skipped or absent): the portal's shapes. */
+const SHAPE: Record<HistoryStatus, string> = { P: "□", R: "⬒", F: "■", S: "·" };
+const FLAKY_WHY: Record<FlakyComparison["labels"][number], string> = { retry: "passed on a retry", "same-commit": "failed and passed on one commit" };
+const ZWSP = String.fromCharCode(0x200b);
+const MAX_PATTERN = 300;
+const MAX_NAME = 200;
+const MAX_FRAME = 120;
+const MAX_EXAMPLE = 2_000;
+const MAX_EXAMPLES = 3;
+const MAX_LISTED = 5;
+
+/** One line of report text: control characters as spaces, trimmed, cut to `max` characters. */
+function oneLine(text: string, max: number): string {
+  let out = "";
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!;
+    out += c < 0x20 || c === 0x7f ? " " : ch;
+  }
+  const chars = Array.from(out.trim());
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("");
+}
+
+/** Evidence lines for a fenced block: line endings as `\n`, other control characters (but tabs) as spaces, cut. */
+function block(text: string, max: number): string {
+  let out = "";
+  for (const ch of text.replace(/\r\n?/g, "\n")) {
+    const c = ch.codePointAt(0)!;
+    out += (c < 0x20 && ch !== "\n" && ch !== "\t") || c === 0x7f ? " " : ch;
+  }
+  const chars = Array.from(out.replace(/\s+$/, ""));
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("");
+}
+
+/** Report text in a code span (never a link, image, mention or HTML). Empty text gives an empty string. */
+function code(text: string, max: number): string {
+  const t = oneLine(text, max);
+  return t ? codeSpan(t) : "";
+}
+
+/**
+ * Report text in a code span inside a table cell. A `|` ends a cell even inside a code span unless written `\|`; a
+ * backslash right before it could pair with that escape, so a zero-width space keeps the two apart.
+ */
+function cellCode(text: string, max: number): string {
+  const t = oneLine(text, max);
+  if (!t) return "";
+  return codeSpan(t.replace(/\\?\|/g, (m) => (m.length === 2 ? `\\${ZWSP}\\|` : "\\|")));
+}
+
+function num(n: number): string {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function many(n: number, one: string, more = `${one}s`): string {
+  return `${num(n)} ${n === 1 ? one : more}`;
+}
+
+/** `fn@file.ts` → `fn (file.ts)`. */
+function frameText(frame: string): string {
+  const at = frame.lastIndexOf("@");
+  return at > 0 ? `${frame.slice(0, at)} (${frame.slice(at + 1)})` : frame;
+}
+
+function safeUrl(url: string | null | undefined): string | null {
+  return url && /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._~%/-]*)?$/.test(url) ? url : null;
+}
+
+interface Caps {
+  groups: number;
+  flaky: number;
+  evidence: number;
+}
+
+/**
+ * The pull-request comment (layout A, the full report): a heading with the run's counts and what it was compared
+ * with; the groups new in this pull request (with their evidence, collapsed) and those seen before on the default
+ * branch; the flaky tests with their run strips; notes; the footer. `comparison` is `compareWithHistory`'s answer for
+ * the result's latest run. Every string from a report sits in a code span (tables: `|` escaped) or a fenced block, so
+ * nothing from a report renders as a link, image, mention or HTML; patterns are masked (`display`). Caps keep it
+ * under `COMMENT_MAX_CHARS`: 10 groups per table, 10 flaky tests, evidence for 3 groups, then fewer until it fits.
+ */
+export function exportComment(result: Result, comparison: HistoryComparison, options: CommentOptions = {}): string {
+  const first: Caps = { groups: options.maxGroups ?? 10, flaky: options.maxFlaky ?? 10, evidence: options.maxEvidence ?? 3 };
+  const steps: Caps[] = [first, { ...first, evidence: Math.min(first.evidence, 1) }, { groups: 5, flaky: 5, evidence: 0 }, { groups: 1, flaky: 1, evidence: 0 }, { groups: 0, flaky: 0, evidence: 0 }];
+  let md = "";
+  for (const caps of steps) {
+    md = renderComment(result, comparison, options, {
+      groups: Math.min(caps.groups, first.groups),
+      flaky: Math.min(caps.flaky, first.flaky),
+      evidence: Math.min(caps.evidence, first.evidence),
+    });
+    if (md.length < COMMENT_MAX_CHARS) break;
+  }
+  return md;
+}
+
+function renderComment(result: Result, cmp: HistoryComparison, options: CommentOptions, caps: Caps): string {
+  const suite = cleanSuite(options.suite);
+  const branch = code(options.branch || "main", 100) || "`main`";
+  const branchCell = cellCode(options.branch || "main", 100) || "`main`";
+  const runUrl = safeUrl(options.runUrl);
+  const inSummary = runUrl ? `in [the job summary](${runUrl})` : "in the job summary";
+  const latest = result.runs[result.runs.length - 1] ?? null;
+  const tests = latest ? result.tests.filter((t) => t.runId === latest.id) : [];
+  const failed = tests.filter((t) => t.status === "failed").length;
+  const ran = tests.filter((t) => t.status === "passed" || t.status === "flaky").length;
+  const skipped = tests.filter((t) => t.status === "skipped").length;
+  const byId = new Map(result.clusters.map((c) => [c.id, c]));
+  const groups = cmp.clusters.flatMap((g) => {
+    const c = byId.get(g.clusterId);
+    return c ? [{ c, g }] : [];
+  });
+  const testsIn = (c: Cluster) => (latest ? (c.perRun.find((p) => p.runId === latest.id)?.tests ?? 0) : c.tests);
+
+  // The helper frame of a group's example (built once for the groups shown).
+  const testByKey = new Map<string, TestResult>();
+  for (const t of tests) testByKey.set(t.key, t);
+  const helperOf = (c: Cluster): string | null => {
+    for (const ex of c.examples) {
+      const a = testByKey.get(ex.testKey)?.attempts.find((x) => x.clusterId === c.id && x.helperFrame);
+      if (a?.helperFrame) return a.helperFrame;
+    }
+    return null;
+  };
+
+  const out: string[] = [commentMarker(suite), `## CI Failure Triage · ${codeSpan(suite)}`, ""];
+
+  // The heading line.
+  const head: string[] = [];
+  if (failed) {
+    // Groups holding a failed test (a group of retry flakes only is listed, not counted here).
+    const failedKeys = new Set(tests.filter((t) => t.status === "failed").map((t) => t.key));
+    const failing = groups.filter((x) => x.c.testKeys.some((k) => failedKeys.has(k))).length;
+    head.push(`${many(failed, "test")} failed in ${many(failing, "group")}`);
+  } else if (latest?.didNotStart) head.push("The run did not start");
+  else head.push(ran === 1 ? "The test passed" : `All ${many(ran, "test")} passed`);
+  if (skipped) head.push(`${num(skipped)} skipped`);
+  if (cmp.flaky.length) head.push(many(cmp.flaky.length, "flaky test"));
+  if (cmp.newUnknownReason === null) head.push(`compared with the last ${many(cmp.comparedRuns, "run")} on ${branch}${cmp.smallSample ? " (small sample)" : ""}`);
+  else if (cmp.newUnknownReason === "fingerprint-version" && cmp.comparedRuns)
+    head.push(`compared with the last ${many(cmp.comparedRuns, "run")} on ${branch}; new groups not marked: that history was written by another engine version`);
+  out.push(head.join(" · "), "");
+  if (cmp.newUnknownReason === "empty") out.push(`No history on ${branch} yet: the next run on ${branch} starts it.`, "");
+
+  // Errors outside tests (a test file that failed to load).
+  if (latest?.runErrors.length) {
+    out.push("### Errors outside tests", "");
+    for (const e of latest.runErrors.slice(0, MAX_LISTED)) out.push(`- ${code(e.firstLine, MAX_PATTERN)}`);
+    if (latest.runErrors.length > MAX_LISTED) out.push(`- …and ${num(latest.runErrors.length - MAX_LISTED)} more ${inSummary}`);
+    out.push("");
+  }
+
+  // Groups: new and seen with history; one list without.
+  const row = (c: Cluster, extra: string | null) => {
+    const helper = helperOf(c);
+    const pattern = `${cellCode(c.display, MAX_PATTERN)}${helper ? `<br>at ${cellCode(frameText(helper), MAX_FRAME)}` : ""}`;
+    const n = testsIn(c);
+    const retry = c.retryFlakeAttempts ? `, ${many(c.retryFlakeAttempts, "retry flake")}` : "";
+    return `| ${c.rank} | ${pattern} | ${CATEGORY_NAMES[c.category]} | ${num(n)}${retry} |${extra === null ? "" : ` ${extra} |`}`;
+  };
+  const table = (list: Cluster[], extra: ((c: Cluster) => string) | null) => {
+    out.push(extra ? `| # | Pattern | Category | Tests | On ${branchCell} |` : "| # | Pattern | Category | Tests |", extra ? "|---:|---|---|---|---|" : "|---:|---|---|---|");
+    for (const c of list.slice(0, caps.groups)) out.push(row(c, extra ? extra(c) : null));
+    out.push("");
+    if (list.length > caps.groups) out.push(`…and ${many(list.length - caps.groups, "more group")} ${inSummary}.`, "");
+  };
+  const evidence = (list: Cluster[]) => {
+    for (const c of list.slice(0, Math.min(caps.evidence, caps.groups))) {
+      const own = c.examples.filter((e) => !latest || e.runId === latest.id);
+      const examples = (own.length ? own : c.examples).slice(0, MAX_EXAMPLES);
+      if (!examples.length) continue;
+      out.push(`<details><summary>Group ${c.rank}: evidence (${many(examples.length, "example")})</summary>`, "");
+      for (const ex of examples) {
+        const name = code(ex.testName, MAX_NAME);
+        const file = ex.file ? code(ex.file, MAX_NAME) : "";
+        out.push(`Test${name ? ` ${name}` : ""}${file ? ` in ${file}` : ""}`, "", codeBlock(block(ex.message, MAX_EXAMPLE)), "");
+      }
+      out.push("</details>", "");
+    }
+  };
+
+  if (groups.length) {
+    if (cmp.newUnknownReason === null) {
+      const fresh = groups.filter((x) => x.g.status === "new").map((x) => x.c);
+      const seen = groups.filter((x) => x.g.status !== "new");
+      if (fresh.length) {
+        out.push(options.event === "push" ? "### New in this run" : "### New in this pull request", "");
+        table(fresh, null);
+        evidence(fresh);
+      }
+      if (seen.length) {
+        const facts = new Map(seen.map((x) => [x.c.id, x.g]));
+        out.push(`### Seen before on ${branch}`, "");
+        table(
+          seen.map((x) => x.c),
+          (c) => {
+            const g = facts.get(c.id)!;
+            const since = g.firstSeenRunsAgo === 1 ? "since the last run" : `since ${many(g.firstSeenRunsAgo ?? 0, "run")} ago`;
+            return `${num(g.failedRuns)} of ${many(cmp.comparedRuns, "run")}, ${since}`;
+          },
+        );
+      }
+    } else {
+      const list = groups.map((x) => x.c);
+      out.push("### Failure groups", "");
+      table(list, null);
+      evidence(list);
+    }
+  }
+
+  // Flaky tests with their strips.
+  if (cmp.flaky.length && caps.flaky > 0) {
+    const width = cmp.comparedRuns + 1;
+    out.push("### Flaky tests", "", `| Test | Why | Flaky | Last ${many(width, "run")} |`, "|---|---|---|---|");
+    for (const f of cmp.flaky.slice(0, caps.flaky)) {
+      const strip = f.strip.map((s) => (s ? SHAPE[s] : "·")).join("");
+      out.push(`| ${cellCode(f.name, MAX_NAME)} | ${f.labels.map((l) => FLAKY_WHY[l]).join("; ")} | ${num(f.flakyRuns)} of ${many(f.ranRuns, "run")} | ${codeSpan(strip)} |`);
+    }
+    out.push("");
+    if (cmp.flaky.length > caps.flaky) out.push(`…and ${many(cmp.flaky.length - caps.flaky, "more flaky test")} ${inSummary}.`, "");
+    out.push("□ passed, ⬒ passed on a retry, ■ failed, · not run; oldest first, this run last.", "");
+  } else if (cmp.flaky.length) out.push(`${many(cmp.flaky.length, "flaky test")} ${inSummary}.`, "");
+
+  // Notes: the engine's own words, and files that were not read (their names in code).
+  const notes = [...new Set(latest?.notices.map((n) => n.message) ?? [])].map((n) => `- ${escapeMarkdown(n)}`);
+  for (const i of result.issues.slice(0, MAX_LISTED)) notes.push(`- ${code(i.file, MAX_NAME) || "A file"}: ${escapeMarkdown(i.message)}`);
+  if (result.issues.length > MAX_LISTED) notes.push(`- …and ${many(result.issues.length - MAX_LISTED, "more file")} ${inSummary}`);
+  if (notes.length) out.push("### Notes", "", ...notes, "");
+
+  // Footer.
+  const sent = options.portalPost
+    ? "the run's counts and test results were sent to your TestStaff portal"
+    : "nothing was sent to TestStaff";
+  const lines = [`Fixed rules, no AI. The reports were read on this runner; ${sent}.`];
+  if (options.attribution !== false) lines.push(ATTRIBUTION);
+  out.push("---", "", `<sub>${lines.join("<br>")}</sub>`, "");
+  return out.join("\n");
 }

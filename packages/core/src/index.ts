@@ -17,13 +17,14 @@ import { readZip } from "./zip";
  *   const result = await analyze([{ name, lastModified, data }], {}, onProgress);
  */
 
-export const ENGINE_VERSION = "1.1.0";
+export const ENGINE_VERSION = "1.2.0";
 
 export * from "./model";
 export { LIMITS, THRESHOLDS } from "./limits";
 export { MASKS, CATEGORY_RULES, OTHER_RULE, ruleLabel } from "./normalize";
 export { RUNNER_FRAME_MARKERS } from "./frames";
-export { ATTRIBUTION, CATEGORY_NAMES, LABEL_NAMES, exportJson, exportMarkdown, exportPrompt } from "./export";
+export { ATTRIBUTION, CATEGORY_NAMES, COMMENT_MAX_CHARS, LABEL_NAMES, commentMarker, exportComment, exportJson, exportMarkdown, exportPrompt } from "./export";
+export type { CommentOptions } from "./export";
 export { SUMMARY_KEYS, summaryParams } from "./summary";
 export { HINT_TEXT } from "./flaky";
 export { UNSUPPORTED_LOOKS_LIKE } from "./messages";

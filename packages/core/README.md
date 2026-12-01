@@ -17,6 +17,11 @@ console.log(result.headline);
 console.log(exportMarkdown(result));
 ```
 
+For CI, `historyEntry`, `appendHistory`, `parseHistory` and `serializeHistory` keep a small file of hashes per run
+(test keys, status letters, cause fingerprints, commit and time: no names, messages or paths), `compareWithHistory`
+tells which groups are new and which tests flaked over the last runs, and `exportComment(result, comparison, { suite })`
+writes the pull-request comment the GitHub Action posts.
+
 The masks, thresholds, category rules and limits are exported (`MASKS`, `THRESHOLDS`, `CATEGORY_RULES`, `LIMITS`;
 the numbers alone from `@teststaff/ci-failure-triage-core/limits`).
 

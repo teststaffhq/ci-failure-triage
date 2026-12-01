@@ -57,6 +57,7 @@ describe("dist", () => {
       expect(built.historyEntry(b, { id: "1-1" })).toEqual(entry);
       const h = source.appendHistory(source.emptyHistory("e2e"), entry);
       expect(built.compareWithHistory(b, h)).toEqual(source.compareWithHistory(a, h));
+      expect(built.exportComment(b, built.compareWithHistory(b, h), { suite: "e2e" })).toBe(source.exportComment(a, source.compareWithHistory(a, h), { suite: "e2e" }));
     }
     expect(built.FINGERPRINT_VERSION).toBe(source.FINGERPRINT_VERSION);
   });
