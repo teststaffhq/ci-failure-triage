@@ -36,7 +36,7 @@ export const USAGE = `Usage: ci-failure-triage [options] <path…>
 Groups the failures in test reports by cause and finds flaky tests, with fixed rules.
 Reads Playwright JSON, JUnit XML, Mochawesome JSON and CTRF JSON reports, and .zip archives of them.
 
-Paths are files, directories (searched for .json, .xml and .zip; node_modules and .git skipped)
+Paths are files, directories (searched for .json, .xml and .zip; node_modules, .git and dot folders skipped)
 and quoted patterns with * ** ? ("reports/**/*.xml").
 
 Options:
@@ -75,7 +75,6 @@ export function readArgs(argv: string[]): Options {
     parsed = parseArgs({
       args: argv,
       allowPositionals: true,
-      allowNegative: true,
       strict: true,
       options: {
         format: { type: "string" },
@@ -86,9 +85,10 @@ export function readArgs(argv: string[]): Options {
         commit: { type: "string" },
         history: { type: "string" },
         "history-runs": { type: "string" },
-        "history-write": { type: "boolean", default: true },
+        // Declared as their own flags: parseArgs reads --no-<flag> only from Node 22.4 on.
+        "no-history-write": { type: "boolean", default: false },
         "fail-on": { type: "string" },
-        attribution: { type: "boolean", default: true },
+        "no-attribution": { type: "boolean", default: false },
         prompt: { type: "boolean", default: false },
         "prompt-test-names": { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -130,9 +130,9 @@ export function readArgs(argv: string[]): Options {
     commit: commit?.trim().toLowerCase() ?? null,
     history: v.history ?? null,
     historyRuns,
-    historyWrite: v["history-write"] !== false,
+    historyWrite: v["no-history-write"] !== true,
     failOn,
-    attribution: v.attribution !== false,
+    attribution: v["no-attribution"] !== true,
     prompt: v.prompt === true,
     promptTestNames: v["prompt-test-names"] === true,
     help: v.help === true,
@@ -143,7 +143,7 @@ export function readArgs(argv: string[]): Options {
   if (opts.prompt && opts.formatGiven) throw new UsageError("--prompt prints the prompt; leave --format out.");
   if (opts.promptTestNames && !opts.prompt) throw new UsageError("--prompt-test-names needs --prompt.");
   if (opts.failOn === "new-groups" && !opts.history) throw new UsageError("--fail-on new-groups needs --history <file>.");
-  if (!opts.history && (v["history-runs"] !== undefined || v["history-write"] === false)) {
+  if (!opts.history && (v["history-runs"] !== undefined || v["no-history-write"] === true)) {
     throw new UsageError("--history-runs and --no-history-write need --history <file>.");
   }
   return opts;

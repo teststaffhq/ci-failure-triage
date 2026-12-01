@@ -21,7 +21,7 @@ import {
 
 import { readArgs, UsageError, USAGE, type Options } from "./args";
 import { ciCommit, ciRunId, type Env } from "./ci-env";
-import { readInputs, resolveInputs } from "./inputs";
+import { MAX_FOUND_FILES, readInputs, resolveInputs } from "./inputs";
 import { renderText, safe } from "./text";
 
 /**
@@ -113,8 +113,10 @@ export async function main(argv: string[], io: Io): Promise<number> {
   }
 
   // Inputs.
-  const { files, missing } = await resolveInputs(opts.paths, io.cwd);
+  // The history and output files are never read as reports, even inside a folder or pattern given.
+  const { files, missing, truncated } = await resolveInputs(opts.paths, io.cwd, [historyPath, outPath].filter((p): p is string => p !== null));
   for (const m of missing) io.stderr(`warning: no report found at ${safe(m, 400)}\n`);
+  for (const t of truncated) io.stderr(`warning: ${safe(t, 400)} holds more than ${MAX_FOUND_FILES} reports; the rest were not read.\n`);
   const { inputs, skipped } = await readInputs(files);
   for (const s of skipped) {
     const why = s.reason === "unreadable" ? "could not be read" : s.reason === "too-large" ? "is larger than the engine reads" : "is past the engine's total size limit";
@@ -136,7 +138,9 @@ export async function main(argv: string[], io: Io): Promise<number> {
     if (history instanceof UsageError) return usage(history.message);
     suite = history.suite;
     const latest = result.runs[result.runs.length - 1]!;
-    const commit = opts.commit ?? latest.commit ?? ciCommit(io.env);
+    // --commit, else the CI's (on a GitHub pull request, its head), else the reports' own: a reporter in a pull
+    // request job may record the merge commit.
+    const commit = opts.commit ?? ciCommit(io.env) ?? latest.commit;
     const id = opts.runId ?? ciRunId(io.env) ?? latest.id;
     if (result.runs.length > 1) io.stderr(`warning: ${result.runs.length} runs read; the history compares and records the latest one (--runs single reads all as one).\n`);
     comparison = compareWithHistory(result, history, { window: opts.historyRuns, excludeId: id, commit });

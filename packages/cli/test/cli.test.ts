@@ -114,6 +114,40 @@ describe("inputs", () => {
     }
   });
 
+  it("dot folders and dot files are skipped unless the pattern names them; the history file is never read back", async () => {
+    const t = tempDir();
+    try {
+      mkdirSync(join(t.dir, "r", ".cache"), { recursive: true });
+      copyFileSync(fx("junit/jest-junit.xml"), join(t.dir, "r", "jest.xml"));
+      copyFileSync(fx("junit/pytest.xml"), join(t.dir, "r", ".cache", "pytest.xml"));
+      copyFileSync(fx("ctrf/ctrf-v0.3.json"), join(t.dir, "r", ".last-run.json"));
+      const labels = async (argv: string[]) => (JSON.parse((await run(["--format", "json", ...argv], { cwd: t.dir })).stdout) as { runs: { label: string }[] }).runs.map((x) => x.label);
+      expect(await labels(["r"])).toEqual(["jest.xml"]);
+      expect(await labels(["r/**/*.xml"])).toEqual(["jest.xml"]);
+      expect(await labels(["r/.cache/*.xml"])).toEqual(["pytest.xml"]);
+      // The history file sits inside the folder read: it is not taken for a report.
+      const first = await run(["--history", "r/h.json", "--run-id", "1-1", "r"], { cwd: t.dir });
+      const second = await run(["--history", "r/h.json", "--run-id", "2-1", "r"], { cwd: t.dir });
+      expect([first.code, second.code]).toEqual([0, 0]);
+      expect(second.stderr).toBe("");
+    } finally {
+      t.done();
+    }
+  });
+
+  it("a pattern without ** does not walk deeper than it names", async () => {
+    const t = tempDir();
+    try {
+      mkdirSync(join(t.dir, "deep", "deeper"), { recursive: true });
+      copyFileSync(fx("junit/jest-junit.xml"), join(t.dir, "top.xml"));
+      copyFileSync(fx("junit/pytest.xml"), join(t.dir, "deep", "deeper", "TEST-x.xml"));
+      const r = await run(["--format", "json", "*.xml"], { cwd: t.dir });
+      expect((JSON.parse(r.stdout) as { runs: { label: string }[] }).runs.map((x) => x.label)).toEqual(["top.xml"]);
+    } finally {
+      t.done();
+    }
+  });
+
   it("pattern segments: * and ? stay inside a segment, ** spans any", () => {
     const re = patternRegExp(["**", "TEST-?.xml"], false);
     expect(re.test("TEST-1.xml")).toBe(true);
@@ -233,6 +267,21 @@ describe("history file", () => {
       const dry = await run(["--history", "h.json", "--no-history-write", "--run-id", "3-1", "r2.json"], { cwd: t.dir });
       expect(dry.code).toBe(0);
       expect(parseHistory(readFileSync(join(t.dir, "h.json"), "utf8")).history!.runs).toHaveLength(2);
+    } finally {
+      t.done();
+    }
+  });
+
+  it("commit in the history: --commit, else the CI's, else the report's", async () => {
+    const t = tempDir();
+    try {
+      const C2 = "2222222bbbbbbb";
+      const C3 = "3333333ccccccc";
+      writeFileSync(join(t.dir, "a.json"), ctrfText([{ name: "a", status: "passed" }], { commit: C1 }));
+      await run(["--history", "h.json", "--run-id", "1-1", "a.json"], { cwd: t.dir });
+      await run(["--history", "h.json", "--run-id", "2-1", "a.json"], { cwd: t.dir, env: { CI_COMMIT_SHA: C2 } });
+      await run(["--history", "h.json", "--run-id", "3-1", "--commit", C3, "a.json"], { cwd: t.dir, env: { CI_COMMIT_SHA: C2 } });
+      expect(parseHistory(readFileSync(join(t.dir, "h.json"), "utf8")).history!.runs.map((r) => r.commit)).toEqual([C1, C2, C3]);
     } finally {
       t.done();
     }

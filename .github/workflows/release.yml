@@ -71,13 +71,18 @@ jobs:
       - run: pnpm test:dist
       - run: pnpm check:types
       - run: node scripts/pack-smoke.mjs
-      # The CLI pins the engine's exact version: that version must be on npm, or installing the CLI would fail.
-      - name: The engine the CLI pins is on npm
+      # The CLI pins the engine's exact version, and every check above ran against packages/core: that version must
+      # be on npm, and packages/core must be the code its tag released (else users would get other engine code).
+      - name: The engine the CLI pins is on npm and unchanged since its release
         if: steps.which.outputs.dir == 'cli'
         run: |
           core="$(node -p "require('./packages/core/package.json').version")"
           if [ "$(npm view "@teststaff/ci-failure-triage-core@$core" version)" != "$core" ]; then
             echo "::error::@teststaff/ci-failure-triage-core@$core is not on npm: release core-v$core first"
+            exit 1
+          fi
+          if ! git diff --quiet "core-v$core" HEAD -- packages/core; then
+            echo "::error::packages/core changed since core-v$core: release a new engine version first"
             exit 1
           fi
       - name: Pack

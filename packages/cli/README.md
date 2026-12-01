@@ -26,8 +26,10 @@ Fixed rules, no AI. Nothing left this machine.
 ## Inputs
 
 Files, directories and patterns, any mix: `ci-failure-triage report.json "reports/**/*.xml" artifacts.zip`.
-Directories are searched for `.json`, `.xml` and `.zip` (`node_modules` and `.git` skipped). Quote patterns: `*`,
-`**` and `?` are expanded by the tool, so they work in every shell, Windows included.
+Directories are searched for `.json`, `.xml` and `.zip` (`node_modules`, `.git` and dot folders skipped). Quote
+patterns: `*`, `**` and `?` are expanded by the tool, so they work in every shell, Windows included; as in shells,
+they match a name starting with a dot only when the pattern does (`"reports/.cache/*.xml"`). The history and
+`--out` files are never read as reports.
 
 A directory, a pattern or `--history` reads all reports as **one run**, the files of one CI job (Maven, Gradle and
 jest-junit write one XML per class or project; Playwright one JSON per shard). Files named one by one are one run each,
