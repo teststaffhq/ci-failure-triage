@@ -13,7 +13,84 @@ The same engine runs the free in-browser tool at
 |---|---|---|
 | [`@teststaff/ci-failure-triage-core`](packages/core) | The engine: a library with zero dependencies | Released |
 | [`@teststaff/ci-failure-triage`](packages/cli) | A command-line tool for local runs and any CI | Released |
-| `teststaffhq/ci-failure-triage@v1` | A GitHub Action that comments on pull requests | Planned |
+| [`teststaffhq/ci-failure-triage@v1`](#use-the-github-action) | A GitHub Action that comments on pull requests | Released |
+
+## Use the GitHub Action
+
+Add a step after your tests. It reads the reports where the tests wrote them, compares this run with the last runs
+on your default branch, writes the full report to the job summary and keeps **one comment per suite** on the pull
+request, updated on every push.
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write # the comment; nothing else is needed
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # … install and run your tests, writing a report (Playwright: --reporter=json, Jest: jest-junit, pytest: --junitxml)
+      - name: Triage test failures
+        if: ${{ !cancelled() }} # also when the tests failed
+        uses: teststaffhq/ci-failure-triage@v1 # or pin a commit: teststaffhq/ci-failure-triage@<full commit SHA> # v1.0.0
+        with:
+          suite: e2e
+          reports: |
+            test-results/report.json
+```
+
+Pinning by full commit SHA is the safer form (a tag can be moved); Dependabot keeps such pins up to date.
+
+The comment, for a run with failures (synthetic sample):
+
+> **CI Failure Triage · `e2e`**
+> 7 tests failed in 3 groups · 2 flaky tests · compared with the last 20 runs on `main`
+>
+> **New in this pull request**: the failure groups none of whose causes failed in those runs: the pattern (numbers,
+> URLs, paths and ids masked), the helper frame, the category, the tests, and the raw lines in a collapsed section.
+> **Seen before on `main`**: the other groups, with "6 of 20 runs, since 9 runs ago". **Flaky tests**: tests that
+> passed on a retry, or failed and passed on one commit, with "4 of 21 runs" and a strip of the runs (□ passed,
+> ⬒ passed on a retry, ■ failed, · not run).
+
+It comments only when **this run** has failures or tests that passed on a retry, and turns its comment into "All 418
+tests passed" when a later push is clean. Every string from a report sits in code, so a test name or an error
+message cannot render as a link, an image or an @mention.
+
+| Input | Default | |
+|---|---|---|
+| `reports` | (required) | Paths, folders or patterns, one per line. Folders are searched for `.json`, `.xml` and `.zip`; `node_modules`, `.git` and dot folders are skipped. The files of one job are one run |
+| `suite` | `tests` | A name per set of tests (`[A-Za-z0-9._-]`, up to 64): its own history and its own comment. Use one per job when a workflow runs several |
+| `comment` | `auto` | `auto`, `always` or `never` (job summary only) |
+| `history-runs` | `20` | Runs of history to compare with, 5 to 50 |
+| `save-history` | `auto` | `auto` saves on pushes to the default branch; `true`, `false` |
+| `fail-on` | `never` | `failures` (a test failed or the run did not start) or `new-groups`. By default the step never fails your build |
+| `attribution` | `true` | `false` drops the "Triaged with TestStaff CI Failure Triage" line |
+| `github-token` | `${{ github.token }}` | A token that may comment on pull requests |
+
+Outputs: `failed-tests`, `groups`, `new-groups` (empty without comparable history), `flaky-tests`, and `report-json`,
+the path of a file with the full analysis as JSON.
+
+**Where the history lives.** In your repository's Actions cache: one small file of hashes per suite (each test's key
+and status, each failed cause's fingerprint, the commit and the time; **no test names, messages or paths**). It is
+saved on pushes to the default branch, as a new cache entry each time (keys `ci-failure-triage-v1-<suite>-<run id>-<attempt>`),
+and pull requests read the newest one; they save none. Each entry is at most 5 MB (about 2 MB for 2,000 tests over 50
+runs) and counts against the repository's cache quota, shared with your dependency caches; GitHub evicts the oldest
+entries when it is full and any entry unused for 7 days, after which the comment says "No history on `main` yet" until
+the next push to main. Two pushes to main at the same moment can both start from the same history, and one of the two
+runs is then missing from it. After an engine release that changes how causes are fingerprinted, new groups are not
+marked for one run.
+
+**What it sends, and where.** The reports are read on the runner. The Action's only requests go to GitHub: the
+comment (with the job's token, to `GITHUB_API_URL`) and the Actions cache (through GitHub's toolkit, `@actions/cache`).
+No telemetry, no TestStaff server, no AI model. [`action/src`](action/src) is the whole Action; `github.ts` is the only
+module that calls `fetch`, and a test fails if another one names a network API.
+
+**Pull requests from forks.** GitHub gives a fork's pull request a read-only token, so the Action cannot comment: the
+report is in the job summary and the log says why. Do **not** switch the workflow to `pull_request_target` to get a
+write token: that event runs with your repository's secrets and a write token, and the job would run tests from the
+fork's code.
 
 ## Use the command line
 
@@ -85,6 +162,9 @@ the tests in [`packages/core/test`](packages/core/test) pin the output for each 
 | Deterministic results | [`golden.test.ts`](packages/core/test/golden.test.ts) |
 | A 10,000-test report in under 2 seconds; its comparison with 50 runs of history in under 1 second | [`perf.test.ts`](packages/core/test/perf.test.ts), its own CI step |
 | History files hold hashes only, no names, messages or paths | [`history.test.ts`](packages/core/test/history.test.ts) |
+| No report text in the pull-request comment renders as a link, image, mention or HTML; the comment stays under GitHub's size limit | [`comment.test.ts`](packages/core/test/comment.test.ts) (rendered with a CommonMark + GFM renderer, and a 10,000-test report) |
+| The Action contacts GitHub only, edits only its own comment, saves history on the default branch only, and never fails the build unless asked | [`action/test`](action/test): the whole run against a stubbed GitHub API and cache; [`self-test.yml`](.github/workflows/self-test.yml) runs it on this repository |
+| The Action's `dist/index.js` is built from this source | CI rebuilds it and fails on any difference ([`ci.yml`](.github/workflows/ci.yml)) |
 
 ## Develop
 
@@ -106,6 +186,11 @@ of `packages/core/test/__golden__/`; review it, then update with `pnpm --filter 
 `core-vX.Y.Z` on the merged commit of `main`. The release workflow refuses a tag on any other commit, runs every check
 again and packs the tarball in one job; a second job, the only one allowed to request npm's publish credential,
 publishes that tarball with npm trusted publishing: no npm token is stored, and npm records provenance.
+
+**The Action** is not on npm: GitHub runs `dist/index.js` from this repository. `pnpm build` rebuilds it from
+[`action/`](action) (one esbuild bundle of the Action, the engine and GitHub's toolkit); commit it with the change. To
+release, set `version` in `action/package.json` and `ACTION_VERSION` in `action/src/main.ts`, merge, tag the merged
+commit `vX.Y.Z` and move `v1` to it; the Marketplace listing is updated from a GitHub release of that tag.
 
 ## Security
 

@@ -1,0 +1,55 @@
+name: CI Failure Triage
+description: Groups test failures by cause, flags new ones and flaky tests, and keeps one pull-request comment per suite. Fixed rules, no AI.
+author: TestStaff
+branding:
+  icon: layers
+  color: blue
+
+inputs:
+  reports:
+    description: Test reports to read, one path, folder or pattern per line (Playwright JSON, JUnit XML, Mochawesome JSON, CTRF JSON, or a .zip of them). The files of one job are one run.
+    required: true
+  suite:
+    description: A name for this set of tests (letters, digits, dot, dash and underscore; up to 64). Each suite gets its own history and its own comment.
+    required: false
+    default: tests
+  github-token:
+    description: The token for the pull-request comment. Needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
+  comment:
+    description: "auto: comment when this run has failures or retry flakes, and keep an existing comment up to date. always: comment on every pull-request run. never: job summary only."
+    required: false
+    default: auto
+  history-runs:
+    description: How many earlier runs on the default branch to compare with (5 to 50).
+    required: false
+    default: "20"
+  save-history:
+    description: "auto: save this run to the history on pushes to the default branch. true: always save. false: never."
+    required: false
+    default: auto
+  attribution:
+    description: Add the line "Triaged with TestStaff CI Failure Triage" and the tool's link to the comment.
+    required: false
+    default: "true"
+  fail-on:
+    description: "never (default): the step never fails because of the tests. failures: fail when a test failed or the run did not start. new-groups: fail when a failure group is new compared with the default branch."
+    required: false
+    default: never
+
+outputs:
+  failed-tests:
+    description: Tests that failed in this run.
+  groups:
+    description: Failure groups in this run.
+  new-groups:
+    description: Groups new compared with the default branch's history (empty when there is no comparable history).
+  flaky-tests:
+    description: Flaky tests among this run's tests (passed on a retry, or failed and passed on one commit).
+  report-json:
+    description: Path of a file with the full analysis as JSON.
+
+runs:
+  using: node24
+  main: dist/index.js

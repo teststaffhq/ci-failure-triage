@@ -38,6 +38,14 @@ jobs:
       # machine's contention, not the engine. Same job, so a slow engine still fails CI.
       - run: pnpm test:perf
       - run: pnpm build
+      # The Action runs the committed dist/index.js: it must be exactly what its source builds to.
+      - name: The Action's committed bundle matches its source
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --short -- dist
+            echo "::error::dist/ differs from what action/ builds to: run 'pnpm build' and commit dist/."
+            exit 1
+          fi
       # The built files: no network or storage API, and the same results as the source on every fixture.
       - run: pnpm test:dist
       # The declarations resolve for Node ESM and bundlers.

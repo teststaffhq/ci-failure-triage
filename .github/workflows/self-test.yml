@@ -1,0 +1,50 @@
+name: Self-test
+
+# The Action from this commit on the fixture reports: on pull requests to this repository it writes the job summary
+# and its comment (a pull request from a fork, or Dependabot's, gets a read-only token: summary only); on main it
+# also saves the history that pull requests compare with.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    name: The Action on the fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the Action from this commit
+        id: triage
+        uses: ./
+        with:
+          suite: self-test
+          reports: |
+            fixtures/playwright/report-ci.json
+          # A manual run on main also adds to the history (pushes to main always do).
+          save-history: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'true' || 'auto' }}
+      - name: Check its outputs
+        env:
+          FAILED: ${{ steps.triage.outputs.failed-tests }}
+          GROUPS: ${{ steps.triage.outputs.groups }}
+          REPORT: ${{ steps.triage.outputs.report-json }}
+        run: |
+          test "$FAILED" -gt 0
+          test "$GROUPS" -gt 0
+          test -s "$REPORT"
+          node -e 'const r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); if (r.tool !== "TestStaff CI Failure Triage") process.exit(1)'

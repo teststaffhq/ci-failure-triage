@@ -1,5 +1,6 @@
 node_modules/
-dist/
+packages/*/dist/
+# The Action's bundle (/dist) is committed: GitHub runs it from the repository.
 coverage/
 *.tgz
 .DS_Store

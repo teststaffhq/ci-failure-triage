@@ -1,0 +1,18 @@
+{
+  "name": "ci-failure-triage-action",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The GitHub Action: built to ../dist/index.js (one esbuild bundle, committed).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@actions/cache": "6.3.0",
+    "@actions/core": "3.0.1",
+    "@teststaff/ci-failure-triage-core": "workspace:*"
+  }
+}

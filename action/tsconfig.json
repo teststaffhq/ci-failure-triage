@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@teststaff/ci-failure-triage-core": ["../packages/core/src/index.ts"],
+      "@teststaff/ci-failure-triage-core/limits": ["../packages/core/src/limits.ts"]
+    }
+  },
+  "include": ["src", "test", "*.ts"],
+  "exclude": ["node_modules"]
+}
