@@ -26,7 +26,7 @@ inputs:
     required: false
     default: "20"
   save-history:
-    description: "auto: save this run to the history on pushes to the default branch. true: always save. false: never."
+    description: "auto: save this run to the history on pushes to the default branch. true: on every event (runs saved by a pull request are read before the default branch's in later runs of that pull request). false: never."
     required: false
     default: auto
   attribution:

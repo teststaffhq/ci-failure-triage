@@ -13001,20 +13001,20 @@ var require_request2 = __commonJS({
         if (init.referrerPolicy !== void 0) {
           request.referrerPolicy = init.referrerPolicy;
         }
-        let mode;
+        let mode2;
         if (init.mode !== void 0) {
-          mode = init.mode;
+          mode2 = init.mode;
         } else {
-          mode = fallbackMode;
+          mode2 = fallbackMode;
         }
-        if (mode === "navigate") {
+        if (mode2 === "navigate") {
           throw webidl.errors.exception({
             header: "Request constructor",
             message: "invalid request mode navigate."
           });
         }
-        if (mode != null) {
-          request.mode = mode;
+        if (mode2 != null) {
+          request.mode = mode2;
         }
         if (init.credentials !== void 0) {
           request.credentials = init.credentials;
@@ -13092,7 +13092,7 @@ var require_request2 = __commonJS({
         this[kHeaders] = new Headers2(kConstruct);
         setHeadersList(this[kHeaders], request.headersList);
         setHeadersGuard(this[kHeaders], "request");
-        if (mode === "no-cors") {
+        if (mode2 === "no-cors") {
           if (!corsSafeListedMethodsSet.has(request.method)) {
             throw new TypeError(
               `'${request.method} is unsupported in no-cors mode.`
@@ -27061,6 +27061,21 @@ var require_commonjs2 = __commonJS({
       return server_call_context_1.ServerCallContextController;
     } });
   }
+});
+
+// node_modules/@actions/cache/lib/cache.js
+var cache_exports = {};
+__export(cache_exports, {
+  CACHE_READ_DENIED_PREFIX: () => CACHE_READ_DENIED_PREFIX,
+  CACHE_WRITE_DENIED_PREFIX: () => CACHE_WRITE_DENIED_PREFIX,
+  CacheReadDeniedError: () => CacheReadDeniedError,
+  CacheWriteDeniedError: () => CacheWriteDeniedError,
+  FinalizeCacheError: () => FinalizeCacheError,
+  ReserveCacheError: () => ReserveCacheError,
+  ValidationError: () => ValidationError,
+  isFeatureAvailable: () => isFeatureAvailable,
+  restoreCache: () => restoreCache,
+  saveCache: () => saveCache2
 });
 
 // node_modules/@actions/core/lib/command.js
@@ -67594,15 +67609,15 @@ var KNOWN_CACHE_MODES = ["none", "read", "write", "write-only"];
 function getCacheMode() {
   return (process.env["ACTIONS_CACHE_MODE"] || "").trim().toLowerCase();
 }
-function isCacheReadable(mode) {
-  if (!KNOWN_CACHE_MODES.includes(mode))
+function isCacheReadable(mode2) {
+  if (!KNOWN_CACHE_MODES.includes(mode2))
     return true;
-  return mode === "read" || mode === "write";
+  return mode2 === "read" || mode2 === "write";
 }
-function isCacheWritable(mode) {
-  if (!KNOWN_CACHE_MODES.includes(mode))
+function isCacheWritable(mode2) {
+  if (!KNOWN_CACHE_MODES.includes(mode2))
     return true;
-  return mode === "write" || mode === "write-only";
+  return mode2 === "write" || mode2 === "write-only";
 }
 function getCacheServiceURL() {
   const version3 = getCacheServiceVersion();
@@ -69344,9 +69359,44 @@ function saveCacheV2(paths_1, key_1, options_1) {
   });
 }
 
+// src/cache.ts
+var RestoreFailed = class extends Error {
+  constructor() {
+    super("The cache toolkit reported a failed restore.");
+  }
+};
+var MODES = /* @__PURE__ */ new Set(["none", "read", "write", "write-only"]);
+function mode(env) {
+  return (env["ACTIONS_CACHE_MODE"] ?? "").trim().toLowerCase();
+}
+function toolkitCache(toolkit, env, out) {
+  return {
+    available: () => toolkit.isFeatureAvailable(),
+    readable: () => !MODES.has(mode(env)) || mode(env) === "read" || mode(env) === "write",
+    writable: () => !MODES.has(mode(env)) || mode(env) === "write" || mode(env) === "write-only",
+    restore: async (paths, key, restoreKeys) => {
+      let failed = false;
+      const write = out.write;
+      out.write = ((chunk, ...rest) => {
+        const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+        if (/^::(warning|error)\b/m.test(text)) failed = true;
+        return write.call(out, chunk, ...rest);
+      });
+      try {
+        const hit = await toolkit.restoreCache(paths, key, restoreKeys);
+        if (!hit && failed) throw new RestoreFailed();
+        return hit;
+      } finally {
+        out.write = write;
+      }
+    },
+    save: (paths, key) => toolkit.saveCache(paths, key)
+  };
+}
+
 // src/main.ts
 import { randomUUID as randomUUID5 } from "node:crypto";
-import { mkdir as mkdir2, readFile as readFile2, rm as rm2, rmdir as rmdir2, writeFile as writeFile2 } from "node:fs/promises";
+import { access as access3, mkdir as mkdir2, readFile as readFile2, rm as rm2, rmdir as rmdir2, writeFile as writeFile2 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname as dirname5, join as join8 } from "node:path";
 
@@ -70617,8 +70667,8 @@ var ParseError = class extends Error {
 };
 
 // ../packages/core/src/runs.ts
-function shardGroups(loaded, mode) {
-  if (mode === "single") return loaded.length ? [{ members: [...loaded] }] : [];
+function shardGroups(loaded, mode2) {
+  if (mode2 === "single") return loaded.length ? [{ members: [...loaded] }] : [];
   const groups = [];
   const sharded = loaded.filter((l) => l.report.format === "playwright-json" && l.report.shard && l.report.startedAt !== null).sort((a, b) => a.report.startedAt - b.report.startedAt || compareStrings(a.contentHash, b.contentHash));
   const inGroup = /* @__PURE__ */ new Set();
@@ -70679,13 +70729,13 @@ function combine2(entries) {
 function notice(code2, detail) {
   return { code: code2, message: noticeMessage(code2, detail) };
 }
-function buildRuns(loaded, mode = "auto") {
+function buildRuns(loaded, mode2 = "auto") {
   const issues = [];
   const drafts = [];
-  for (const group of shardGroups(loaded, mode)) {
+  for (const group of shardGroups(loaded, mode2)) {
     const byShard = (a, b) => (a.report.shard?.current ?? 0) - (b.report.shard?.current ?? 0) || compareStrings(a.file, b.file);
     const time = (l) => l.report.startedAt ?? l.fileTime ?? Number.MAX_SAFE_INTEGER;
-    const members = [...group.members].sort(mode === "single" ? (a, b) => time(a) - time(b) || byShard(a, b) : byShard);
+    const members = [...group.members].sort(mode2 === "single" ? (a, b) => time(a) - time(b) || byShard(a, b) : byShard);
     const id = "r" + hash(members.map((m) => m.contentHash).sort().join("|"));
     const format = members[0].report.format;
     const starts = members.map((m) => m.report.startedAt).filter((t) => t !== null);
@@ -72716,26 +72766,38 @@ var GitHub = class {
     }
     return await res.json();
   }
-  /** Whose comments to look for: the token's user when it may ask (a personal token), else the Actions bot. */
+  /**
+   * Whose comments to look for: the token's user when it may ask (a personal token), else null: the job's token and a
+   * GitHub App's token cannot call `GET /user`, and both comment as a bot.
+   */
   async author() {
     try {
       const user = await this.call("GET", "/user");
-      return typeof user.login === "string" && user.login ? user.login : ACTIONS_BOT;
+      return typeof user.login === "string" && user.login ? user.login : null;
     } catch (e) {
-      if (e instanceof GitHubError) return ACTIONS_BOT;
+      if (e instanceof GitHubError) return null;
       throw e;
     }
   }
-  /** The oldest comment by `author` whose first line is `marker`, if any. */
+  /**
+   * The oldest comment whose first line is `marker`, by `author`; without one, by a bot (`github-actions[bot]` first,
+   * then a GitHub App's `<name>[bot]`). A person's comment is never edited.
+   */
   async findComment(issue2, marker2, author) {
+    let appBot = null;
     for (let page = 1; page <= MAX_PAGES; page++) {
       const list = await this.call("GET", `/repos/${this.o.repository}/issues/${issue2}/comments?per_page=${PER_PAGE}&page=${page}`);
       for (const c of list) {
-        if (c.user?.login === author && typeof c.body === "string" && c.body.split("\n", 1)[0].trim() === marker2) return c.id;
+        if (typeof c.body !== "string" || c.body.split("\n", 1)[0].trim() !== marker2) continue;
+        const login = c.user?.login ?? "";
+        if (author !== null) {
+          if (login === author) return c.id;
+        } else if (login === ACTIONS_BOT) return c.id;
+        else if (c.user?.type === "Bot" && login.endsWith("[bot]")) appBot ??= c.id;
       }
       if (list.length < PER_PAGE) break;
     }
-    return null;
+    return appBot;
   }
   async createComment(issue2, body2) {
     const c = await this.call("POST", `/repos/${this.o.repository}/issues/${issue2}/comments`, { body: body2 });
@@ -72795,6 +72857,7 @@ function readActionInputs(get) {
 var ACTION_VERSION = "1.0.0";
 var HISTORY_DIR = ".ci-failure-triage";
 var SUMMARY_MAX_BYTES = 1e6;
+var SUMMARY_TOP_CHARS = 3e5;
 var KEY_PREFIX = "ci-failure-triage-v1";
 var FORK_MESSAGE = "This job's token cannot comment on the pull request (a pull request from a fork gets a read-only token, or the workflow lacks `permissions: pull-requests: write`). The report is in the job summary.";
 async function readEvent(env) {
@@ -72847,8 +72910,14 @@ async function run(d) {
   const prefix2 = `${KEY_PREFIX}-${suite}-`;
   const key = `${prefix2}${runId ?? `local-${Date.now()}`}`;
   let history = emptyHistory(suite);
+  let historyRead = false;
   const cacheOk = d.cache.available();
+  const historyExisted = await access3(historyAbs).then(
+    () => true,
+    () => false
+  );
   if (!cacheOk) d.warning("The Actions cache is not available on this runner: the run is not compared with earlier runs.");
+  else if (!d.cache.readable()) d.warning("This job may not read the Actions cache (ACTIONS_CACHE_MODE): the run is not compared with earlier runs, and the history is not saved.");
   else {
     try {
       const hit = await d.cache.restore([historyRel], key, [prefix2]);
@@ -72858,12 +72927,16 @@ async function run(d) {
         else if (parsed.history.suite !== suite) d.warning("The history in the cache belongs to another suite; starting a new one.");
         else {
           history = parsed.history;
+          historyRead = true;
           if (parsed.droppedRuns) d.warning(`${parsed.droppedRuns} run(s) in the cached history failed its check and were left out.`);
           d.info(`History: ${history.runs.length} run(s) from the cache.`);
         }
-      } else d.info("No history in the cache yet.");
+      } else {
+        historyRead = true;
+        d.info("No history in the cache yet.");
+      }
     } catch {
-      d.warning("The history could not be restored from the Actions cache: the run is not compared with earlier runs.");
+      d.warning("The history could not be restored from the Actions cache: the run is not compared with earlier runs, and it is not saved (that would replace the history with this run alone).");
     }
   }
   try {
@@ -72892,8 +72965,9 @@ ${msg}
     const server = env["GITHUB_SERVER_URL"];
     const repo = env["GITHUB_REPOSITORY"];
     const runUrl = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
-    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: 4e5 });
+    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
     const full = exportMarkdown(result, { attribution: false, maxGroups: result.clusters.length });
+    const tooLarge = "The full report is too large for the job summary: it is in the file the `report-json` output names.";
     let summary2 = `${top}
 <details><summary>Full report</summary>
 
@@ -72901,8 +72975,14 @@ ${full}
 </details>
 `;
     if (Buffer.byteLength(summary2) > SUMMARY_MAX_BYTES) summary2 = `${top}
-The full report is too large for the job summary: it is in the file the \`report-json\` output names.
+${tooLarge}
 `;
+    if (Buffer.byteLength(summary2) > SUMMARY_MAX_BYTES) {
+      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null });
+      summary2 = `${small}
+${tooLarge}
+`;
+    }
     try {
       await d.writeSummary(summary2);
     } catch {
@@ -72935,7 +73015,9 @@ The full report is too large for the job summary: it is in the file the \`report
     }
     const onDefault = eventName === "push" && defaultBranch !== null && env["GITHUB_REF"] === `refs/heads/${defaultBranch}`;
     const save = inputs.saveHistory === "true" || inputs.saveHistory === "auto" && onDefault;
-    if (save && cacheOk) {
+    if (save && cacheOk && !historyRead) d.warning("This run was not added to the history, because the history could not be read first.");
+    else if (save && cacheOk && !d.cache.writable()) d.info("This job may not write to the Actions cache (ACTIONS_CACHE_MODE): the history is not saved.");
+    else if (save && cacheOk) {
       try {
         const next = appendHistory(history, historyEntry(result, { id: runId, commit, at: Date.now() }));
         await mkdir2(dirname5(historyAbs), { recursive: true });
@@ -72963,8 +73045,10 @@ The full report is too large for the job summary: it is in the file the \`report
     }
     return report;
   } finally {
-    await rm2(historyAbs, { force: true }).catch(() => void 0);
-    await rmdir2(join8(workspace, HISTORY_DIR)).catch(() => void 0);
+    if (!historyExisted) {
+      await rm2(historyAbs, { force: true }).catch(() => void 0);
+      await rmdir2(join8(workspace, HISTORY_DIR)).catch(() => void 0);
+    }
   }
 }
 
@@ -72979,15 +73063,14 @@ run({
   writeSummary: async (md) => {
     await summary.addRaw(md, true).write();
   },
-  cache: {
-    available: () => isFeatureAvailable(),
-    restore: (paths, key, restoreKeys) => restoreCache(paths, key, restoreKeys),
-    save: (paths, key) => saveCache2(paths, key)
-  },
+  cache: toolkitCache(cache_exports, process.env, process.stdout),
   fetch: (input, init) => fetch(input, init)
 }).catch((e) => {
-  warning(`CI Failure Triage stopped on an unexpected error (${e instanceof Error ? e.name : "unknown"}). Please report it at https://github.com/teststaffhq/ci-failure-triage/issues.`);
+  const message = `CI Failure Triage stopped on an unexpected error (${e instanceof Error ? e.name : "unknown"}). Please report it at https://github.com/teststaffhq/ci-failure-triage/issues.`;
   if (e instanceof Error && e.stack) debug(e.stack);
+  const failOn = getInput("fail-on").trim().toLowerCase();
+  if (failOn === "failures" || failOn === "new-groups") setFailed(message);
+  else warning(message);
 });
 /*! Bundled license information:
 

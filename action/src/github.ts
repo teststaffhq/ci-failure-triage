@@ -60,27 +60,39 @@ export class GitHub {
     return (await res.json()) as T;
   }
 
-  /** Whose comments to look for: the token's user when it may ask (a personal token), else the Actions bot. */
-  async author(): Promise<string> {
+  /**
+   * Whose comments to look for: the token's user when it may ask (a personal token), else null: the job's token and a
+   * GitHub App's token cannot call `GET /user`, and both comment as a bot.
+   */
+  async author(): Promise<string | null> {
     try {
       const user = await this.call<{ login?: unknown }>("GET", "/user");
-      return typeof user.login === "string" && user.login ? user.login : ACTIONS_BOT;
+      return typeof user.login === "string" && user.login ? user.login : null;
     } catch (e) {
-      if (e instanceof GitHubError) return ACTIONS_BOT;
+      if (e instanceof GitHubError) return null;
       throw e;
     }
   }
 
-  /** The oldest comment by `author` whose first line is `marker`, if any. */
-  async findComment(issue: number, marker: string, author: string): Promise<number | null> {
+  /**
+   * The oldest comment whose first line is `marker`, by `author`; without one, by a bot (`github-actions[bot]` first,
+   * then a GitHub App's `<name>[bot]`). A person's comment is never edited.
+   */
+  async findComment(issue: number, marker: string, author: string | null): Promise<number | null> {
+    let appBot: number | null = null;
     for (let page = 1; page <= MAX_PAGES; page++) {
       const list = await this.call<IssueComment[]>("GET", `/repos/${this.o.repository}/issues/${issue}/comments?per_page=${PER_PAGE}&page=${page}`);
       for (const c of list) {
-        if (c.user?.login === author && typeof c.body === "string" && c.body.split("\n", 1)[0]!.trim() === marker) return c.id;
+        if (typeof c.body !== "string" || c.body.split("\n", 1)[0]!.trim() !== marker) continue;
+        const login = c.user?.login ?? "";
+        if (author !== null) {
+          if (login === author) return c.id;
+        } else if (login === ACTIONS_BOT) return c.id;
+        else if (c.user?.type === "Bot" && login.endsWith("[bot]")) appBot ??= c.id;
       }
       if (list.length < PER_PAGE) break;
     }
-    return null;
+    return appBot;
   }
 
   async createComment(issue: number, body: string): Promise<number> {
@@ -93,7 +105,7 @@ export class GitHub {
   }
 }
 
-export type CommentOutcome = "created" | "updated" | "unchanged-none" | "not-needed";
+export type CommentOutcome = "created" | "updated" | "not-needed";
 
 /**
  * One comment per suite: edit this suite's comment, or create one. With `onlyIfWorthy`, a pull request without one

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { toolkitCache, type Out, type Toolkit } from "../src/cache";
 import { run, type Deps, type RunReport } from "../src/main";
 
 /**
@@ -32,7 +33,10 @@ export class Repo {
   /** The token cannot write (a fork's pull request). */
   readOnly = false;
   cacheAvailable = true;
-  cacheRestoreThrows = false;
+  /** The toolkit's restore fails the way it does: a warning in the log, and no hit. */
+  cacheRestoreFails = false;
+  /** Who a comment created without a personal token is by (a GitHub App's token comments as `<app>[bot]`). */
+  poster = "github-actions[bot]";
 
   comment(issue: number, body: string, login = "github-actions[bot]"): Comment {
     const c = { id: this.nextId++, body, user: { login, type: login.endsWith("[bot]") ? "Bot" : "User" } };
@@ -59,7 +63,7 @@ export class Repo {
       if (method === "POST") {
         if (this.readOnly) return json(403, { message: "Resource not accessible by integration" });
         const { body } = JSON.parse(String(init.body)) as { body: string };
-        return json(201, this.comment(issue, body, this.tokenUser ?? "github-actions[bot]"));
+        return json(201, this.comment(issue, body, this.tokenUser ?? this.poster));
       }
     }
     m = url.pathname.match(/^\/repos\/o\/r\/issues\/comments\/(\d+)$/);
@@ -95,6 +99,8 @@ export interface Job {
   inputs: Record<string, string>;
   /** Report files to write into the workspace: name → content. */
   files?: Record<string, string>;
+  /** ACTIONS_CACHE_MODE. */
+  cacheMode?: string;
 }
 
 export interface JobResult {
@@ -138,6 +144,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     GITHUB_REPOSITORY: "o/r",
     GITHUB_SERVER_URL: "https://github.com",
     GITHUB_API_URL: "https://api.github.com",
+    ...(j.cacheMode ? { ACTIONS_CACHE_MODE: j.cacheMode } : {}),
   };
   const out: JobResult = { report: { comment: null, historySaved: false }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace };
   const inputs: Record<string, string> = { "github-token": "ghs_test_token", ...j.inputs };
@@ -151,10 +158,24 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     writeSummary: async (md) => {
       out.summary += md;
     },
-    cache: {
-      available: () => repo.cacheAvailable,
-      restore: async (paths, key, restoreKeys) => {
-        if (repo.cacheRestoreThrows) throw new Error("cache service unavailable");
+    cache: cacheOf(repo, workspace, env),
+    fetch: repo.fetch,
+  };
+  out.report = await run(deps);
+  return out;
+}
+
+/** The real wrapper (src/cache.ts) around a stub of GitHub's toolkit, which logs a failed restore and answers no hit. */
+function cacheOf(repo: Repo, workspace: string, env: Record<string, string>) {
+  const out: Out = { write: () => true };
+  const toolkit: Toolkit = {
+    isFeatureAvailable: () => repo.cacheAvailable,
+    restoreCache: async (paths, key, restoreKeys = []) => {
+      if (repo.cacheRestoreFails) {
+        out.write("::warning::Failed to restore: Cache service responded with 503\n");
+        return undefined;
+      }
+      {
         const keys = [...repo.cache.keys()];
         const hit = repo.cache.has(key) ? key : [...keys].reverse().find((k) => restoreKeys.some((p) => k.startsWith(p)));
         if (!hit) return undefined;
@@ -162,17 +183,15 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, repo.cache.get(hit)!);
         return hit;
-      },
-      save: async (paths, key) => {
-        if (repo.cache.has(key)) return -1;
-        repo.cache.set(key, readFileSync(join(workspace, paths[0]!), "utf8"));
-        return repo.cache.size;
-      },
+      }
     },
-    fetch: repo.fetch,
+    saveCache: async (paths, key) => {
+      if (repo.cache.has(key)) return -1;
+      repo.cache.set(key, readFileSync(join(workspace, paths[0]!), "utf8"));
+      return repo.cache.size;
+    },
   };
-  out.report = await run(deps);
-  return out;
+  return toolkitCache(toolkit, env, out);
 }
 
 export function exists(path: string): boolean {

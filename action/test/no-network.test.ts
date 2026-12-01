@@ -19,7 +19,7 @@ describe("no network code outside github.ts and index.ts", () => {
   const files = readdirSync(SRC).filter((f) => f.endsWith(".ts") && !ALLOWED.has(f));
 
   it("finds the Action's modules", () => {
-    expect(files.sort()).toEqual(["inputs.ts", "main.ts"]);
+    expect(files.sort()).toEqual(["cache.ts", "inputs.ts", "main.ts"]);
   });
 
   for (const word of CLI_BANNED) {

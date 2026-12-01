@@ -64,10 +64,10 @@ message cannot render as a link, an image or an @mention.
 | `suite` | `tests` | A name per set of tests (`[A-Za-z0-9._-]`, up to 64): its own history and its own comment. Use one per job when a workflow runs several |
 | `comment` | `auto` | `auto`, `always` or `never` (job summary only) |
 | `history-runs` | `20` | Runs of history to compare with, 5 to 50 |
-| `save-history` | `auto` | `auto` saves on pushes to the default branch; `true`, `false` |
+| `save-history` | `auto` | `auto` saves on pushes to the default branch; `true` saves on every event (a pull request's own saved runs are then read before the default branch's in its later runs); `false` |
 | `fail-on` | `never` | `failures` (a test failed or the run did not start) or `new-groups`. By default the step never fails your build |
 | `attribution` | `true` | `false` drops the "Triaged with TestStaff CI Failure Triage" line |
-| `github-token` | `${{ github.token }}` | A token that may comment on pull requests |
+| `github-token` | `${{ github.token }}` | A token that may comment on pull requests: the job's token, a GitHub App's or a personal one. The Action edits only its own comment (the bot's, or the personal token's user's) |
 
 Outputs: `failed-tests`, `groups`, `new-groups` (empty without comparable history), `flaky-tests`, and `report-json`,
 the path of a file with the full analysis as JSON.
@@ -80,7 +80,13 @@ runs) and counts against the repository's cache quota, shared with your dependen
 entries when it is full and any entry unused for 7 days, after which the comment says "No history on `main` yet" until
 the next push to main. Two pushes to main at the same moment can both start from the same history, and one of the two
 runs is then missing from it. After an engine release that changes how causes are fingerprinted, new groups are not
-marked for one run.
+marked for one run. If restoring the history fails (the cache service logs a warning), the run is not compared and
+not saved, so a failure cannot replace the history with one run; `ACTIONS_CACHE_MODE` is respected the same way. Jobs
+on Windows runners keep a history of their own (GitHub's cache keeps Windows entries apart).
+
+**Two runs at once.** Give the workflow a `concurrency` group per pull request (as most do, with
+`cancel-in-progress`): two runs of the same suite on one pull request at the same moment can each post a comment, and
+only the older one is kept up to date afterwards.
 
 **What it sends, and where.** The reports are read on the runner. The Action's only requests go to GitHub: the
 comment (with the job's token, to `GITHUB_API_URL`) and the Actions cache (through GitHub's toolkit, `@actions/cache`).

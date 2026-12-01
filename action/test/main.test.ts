@@ -78,6 +78,36 @@ describe("history in the Actions cache", () => {
     expect(pr.summary).toContain("failed and passed on one commit");
   });
 
+  it("a failed restore (the toolkit only logs it) is not taken for an empty history: main's history is not replaced", async () => {
+    const repo = new Repo();
+    await pushes(repo, 3);
+    repo.cacheRestoreFails = true;
+    const r = await job(repo, { event: "push", runId: 90, inputs, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.warnings.join("\n")).toContain("could not be restored");
+    expect(r.warnings.join("\n")).toContain("not added to the history");
+    expect(r.report.historySaved).toBe(false);
+    expect(repo.cache.size).toBe(3);
+  });
+
+  it("ACTIONS_CACHE_MODE: no save without read, none without write", async () => {
+    const repo = new Repo();
+    await pushes(repo, 1);
+    const writeOnly = await job(repo, { event: "push", runId: 91, cacheMode: "write-only", inputs, files: { "reports/r.json": ctrf(cleanPr) } });
+    expect(writeOnly.report.historySaved).toBe(false);
+    expect(writeOnly.warnings.join("\n")).toContain("may not read the Actions cache");
+    const readOnly = await job(repo, { event: "push", runId: 92, cacheMode: "read", inputs, files: { "reports/r.json": ctrf(cleanPr) } });
+    expect(readOnly.report.historySaved).toBe(false);
+    expect(readOnly.infos).toContain("History: 1 run(s) from the cache.");
+    expect((await job(repo, { event: "push", runId: 93, cacheMode: "write", inputs, files: { "reports/r.json": ctrf(cleanPr) } })).report.historySaved).toBe(true);
+    expect(repo.cache.size).toBe(2);
+  });
+
+  it("a history file already in the checkout is left where it was", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { event: "push", inputs, files: { "reports/r.json": ctrf(cleanPr), ".ci-failure-triage/history-e2e.json": "{}" } });
+    expect(exists(join(r.workspace, ".ci-failure-triage", "history-e2e.json"))).toBe(true);
+  });
+
   it("no cache service, a failing restore or a bad cached file: a warning, and no comparison", async () => {
     const off = new Repo();
     off.cacheAvailable = false;
@@ -85,7 +115,7 @@ describe("history in the Actions cache", () => {
     expect(a.warnings.join("\n")).toContain("The Actions cache is not available");
     expect(a.report.historySaved).toBe(false);
     const broken = new Repo();
-    broken.cacheRestoreThrows = true;
+    broken.cacheRestoreFails = true;
     const b = await job(broken, { inputs, files: { "reports/r.json": ctrf(failingPr) } });
     expect(b.warnings.join("\n")).toContain("could not be restored");
     expect(b.report.comment).toBe("created");
@@ -159,6 +189,13 @@ describe("the pull-request comment", () => {
     // Found again across pages (122 comments before it).
     await job(repo, { runId: 2, inputs, files: { "reports/r.json": ctrf(failingPr) } });
     expect(repo.on(7).filter((c) => c.body.startsWith(MARKER) && c.user.login === "github-actions[bot]")).toHaveLength(1);
+
+    // A GitHub App's token cannot call GET /user either; its comments are by `<app>[bot]`.
+    const app = new Repo();
+    app.poster = "triage-app[bot]";
+    await job(app, { inputs, files: { "reports/r.json": ctrf(failingPr) } });
+    await job(app, { runId: 2, inputs, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(app.on(7).map((c) => c.user.login)).toEqual(["triage-app[bot]"]);
 
     const pat = new Repo();
     pat.tokenUser = "release-bot";

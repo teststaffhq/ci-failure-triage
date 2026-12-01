@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -39,7 +39,10 @@ export const ACTION_VERSION = "1.0.0";
 export interface Cache {
   /** False where the runner has no cache service (some GitHub Enterprise Server setups). */
   available(): boolean;
-  /** The key that matched, or undefined. */
+  /** What the runner's cache mode allows (`ACTIONS_CACHE_MODE`). */
+  readable(): boolean;
+  writable(): boolean;
+  /** The key that matched, or undefined when there is none; throws when the restore failed. */
   restore(paths: string[], key: string, restoreKeys: string[]): Promise<string | undefined>;
   /** The cache id, -1 when it was not saved (the toolkit logs why). */
   save(paths: string[], key: string): Promise<number>;
@@ -67,6 +70,8 @@ export interface RunReport {
 const HISTORY_DIR = ".ci-failure-triage";
 /** A step's job summary may hold 1 MiB; the full report is left out above this. */
 const SUMMARY_MAX_BYTES = 1_000_000;
+/** The summary's comparison part, in characters (up to 3 bytes each). */
+const SUMMARY_TOP_CHARS = 300_000;
 const KEY_PREFIX = "ci-failure-triage-v1";
 
 const FORK_MESSAGE =
@@ -136,8 +141,15 @@ export async function run(d: Deps): Promise<RunReport> {
   const prefix = `${KEY_PREFIX}-${suite}-`;
   const key = `${prefix}${runId ?? `local-${Date.now()}`}`;
   let history: History = emptyHistory(suite);
+  // Saving is safe only when the history was read: else a save would replace it with this run alone.
+  let historyRead = false;
   const cacheOk = d.cache.available();
+  const historyExisted = await access(historyAbs).then(
+    () => true,
+    () => false,
+  );
   if (!cacheOk) d.warning("The Actions cache is not available on this runner: the run is not compared with earlier runs.");
+  else if (!d.cache.readable()) d.warning("This job may not read the Actions cache (ACTIONS_CACHE_MODE): the run is not compared with earlier runs, and the history is not saved.");
   else {
     try {
       const hit = await d.cache.restore([historyRel], key, [prefix]);
@@ -147,12 +159,16 @@ export async function run(d: Deps): Promise<RunReport> {
         else if (parsed.history.suite !== suite) d.warning("The history in the cache belongs to another suite; starting a new one.");
         else {
           history = parsed.history;
+          historyRead = true;
           if (parsed.droppedRuns) d.warning(`${parsed.droppedRuns} run(s) in the cached history failed its check and were left out.`);
           d.info(`History: ${history.runs.length} run(s) from the cache.`);
         }
-      } else d.info("No history in the cache yet.");
+      } else {
+        historyRead = true;
+        d.info("No history in the cache yet.");
+      }
     } catch {
-      d.warning("The history could not be restored from the Actions cache: the run is not compared with earlier runs.");
+      d.warning("The history could not be restored from the Actions cache: the run is not compared with earlier runs, and it is not saved (that would replace the history with this run alone).");
     }
   }
 
@@ -184,10 +200,15 @@ export async function run(d: Deps): Promise<RunReport> {
     const runUrl = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
 
     // Job summary: the comparison with larger caps, then the full Markdown export.
-    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: 400_000 });
+    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
     const full = exportMarkdown(result, { attribution: false, maxGroups: result.clusters.length });
+    const tooLarge = "The full report is too large for the job summary: it is in the file the `report-json` output names.";
     let summary = `${top}\n<details><summary>Full report</summary>\n\n${full}\n</details>\n`;
-    if (Buffer.byteLength(summary) > SUMMARY_MAX_BYTES) summary = `${top}\nThe full report is too large for the job summary: it is in the file the \`report-json\` output names.\n`;
+    if (Buffer.byteLength(summary) > SUMMARY_MAX_BYTES) summary = `${top}\n${tooLarge}\n`;
+    if (Buffer.byteLength(summary) > SUMMARY_MAX_BYTES) {
+      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null });
+      summary = `${small}\n${tooLarge}\n`;
+    }
     try {
       await d.writeSummary(summary);
     } catch {
@@ -230,7 +251,9 @@ export async function run(d: Deps): Promise<RunReport> {
     // History: saved on pushes to the default branch (or when asked), as a new cache entry.
     const onDefault = eventName === "push" && defaultBranch !== null && env["GITHUB_REF"] === `refs/heads/${defaultBranch}`;
     const save = inputs.saveHistory === "true" || (inputs.saveHistory === "auto" && onDefault);
-    if (save && cacheOk) {
+    if (save && cacheOk && !historyRead) d.warning("This run was not added to the history, because the history could not be read first.");
+    else if (save && cacheOk && !d.cache.writable()) d.info("This job may not write to the Actions cache (ACTIONS_CACHE_MODE): the history is not saved.");
+    else if (save && cacheOk) {
       try {
         const next = appendHistory(history, historyEntry(result, { id: runId, commit, at: Date.now() }));
         await mkdir(dirname(historyAbs), { recursive: true });
@@ -260,8 +283,10 @@ export async function run(d: Deps): Promise<RunReport> {
     }
     return report;
   } finally {
-    // The history file is the cache's copy; leave the workspace as it was.
-    await rm(historyAbs, { force: true }).catch(() => undefined);
-    await rmdir(join(workspace, HISTORY_DIR)).catch(() => undefined);
+    // The history file is the cache's copy; leave the workspace as it was (a file that was there before stays).
+    if (!historyExisted) {
+      await rm(historyAbs, { force: true }).catch(() => undefined);
+      await rmdir(join(workspace, HISTORY_DIR)).catch(() => undefined);
+    }
   }
 }

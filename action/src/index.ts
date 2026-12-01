@@ -1,6 +1,7 @@
 import * as cache from "@actions/cache";
 import * as core from "@actions/core";
 
+import { toolkitCache } from "./cache";
 import { run } from "./main";
 
 /**
@@ -18,14 +19,14 @@ run({
   writeSummary: async (md) => {
     await core.summary.addRaw(md, true).write();
   },
-  cache: {
-    available: () => cache.isFeatureAvailable(),
-    restore: (paths, key, restoreKeys) => cache.restoreCache(paths, key, restoreKeys),
-    save: (paths, key) => cache.saveCache(paths, key),
-  },
+  cache: toolkitCache(cache, process.env, process.stdout as unknown as Parameters<typeof toolkitCache>[2]),
   fetch: (input, init) => fetch(input, init),
 }).catch((e: unknown) => {
   // An unexpected error is the tool's own failure: say so without quoting report text, and do not fail the build.
-  core.warning(`CI Failure Triage stopped on an unexpected error (${e instanceof Error ? e.name : "unknown"}). Please report it at https://github.com/teststaffhq/ci-failure-triage/issues.`);
+  const message = `CI Failure Triage stopped on an unexpected error (${e instanceof Error ? e.name : "unknown"}). Please report it at https://github.com/teststaffhq/ci-failure-triage/issues.`;
   if (e instanceof Error && e.stack) core.debug(e.stack);
+  // A gate the user asked for must not pass because the tool broke.
+  const failOn = core.getInput("fail-on").trim().toLowerCase();
+  if (failOn === "failures" || failOn === "new-groups") core.setFailed(message);
+  else core.warning(message);
 });
