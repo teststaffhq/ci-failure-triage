@@ -35,8 +35,9 @@ const result = await build({
   write: false,
 });
 
-// esbuild names each module's path in a comment. pnpm's store folder names differ by OS (Windows shortens long
-// ones), so they are reduced to the package path: the bundle is the same byte for byte wherever it is built.
-const text = result.outputFiles[0].text.replace(/^(\/\/ )\.\.\/node_modules\/\.pnpm\/[^/\s]+\/node_modules\//gm, "$1node_modules/");
+// esbuild names each module's path (comments, and the keys of its CommonJS wrappers, which are only labels). pnpm's
+// store folder names differ by OS (Windows shortens long ones), so they are reduced to the package path: the bundle
+// is the same byte for byte wherever it is built.
+const text = result.outputFiles[0].text.replace(/\.\.\/node_modules\/\.pnpm\/[^/\s"]+\/node_modules\//g, "node_modules/");
 mkdirSync(join(root, "dist"), { recursive: true });
 writeFileSync(join(root, "dist", "index.js"), text);
