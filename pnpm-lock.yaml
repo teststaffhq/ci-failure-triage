@@ -36,6 +36,12 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(vite@8.4.0(@types/node@24.19.2)(esbuild@0.28.2))
 
+  packages/cli:
+    dependencies:
+      '@teststaff/ci-failure-triage-core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/core: {}
 
 packages:

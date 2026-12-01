@@ -1,0 +1,55 @@
+{
+  "name": "@teststaff/ci-failure-triage",
+  "version": "1.0.0",
+  "description": "Groups CI test failures by cause and finds flaky tests, from the command line. Reads Playwright JSON, JUnit XML, Mochawesome and CTRF reports. No network, no AI.",
+  "license": "Apache-2.0",
+  "author": "TestStaff (Pixel Market LLC)",
+  "type": "module",
+  "bin": {
+    "ci-failure-triage": "dist/cli.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@teststaff/ci-failure-triage-core": "workspace:*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/teststaffhq/ci-failure-triage.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/teststaffhq/ci-failure-triage#readme",
+  "bugs": "https://github.com/teststaffhq/ci-failure-triage/issues",
+  "keywords": [
+    "ci",
+    "cli",
+    "flaky-tests",
+    "test-failures",
+    "triage",
+    "playwright",
+    "junit",
+    "mochawesome",
+    "ctrf"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:dist": "vitest run --config vitest.dist.config.ts"
+  }
+}

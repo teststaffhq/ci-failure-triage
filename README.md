@@ -12,8 +12,20 @@ The same engine runs the free in-browser tool at
 | Package | What | Status |
 |---|---|---|
 | [`@teststaff/ci-failure-triage-core`](packages/core) | The engine: a library with zero dependencies | Released |
-| `@teststaff/ci-failure-triage` | A command-line tool for local runs and any CI | Planned |
+| [`@teststaff/ci-failure-triage`](packages/cli) | A command-line tool for local runs and any CI | Released |
 | `teststaffhq/ci-failure-triage@v1` | A GitHub Action that comments on pull requests | Planned |
+
+## Use the command line
+
+```sh
+npx @teststaff/ci-failure-triage test-results/
+npx @teststaff/ci-failure-triage --format markdown --out triage.md "reports/**/*.xml"
+npx @teststaff/ci-failure-triage --history .triage/e2e.json --suite e2e --fail-on new-groups test-results/
+```
+
+Files, directories and quoted patterns; text, Markdown, JSON or a redacted prompt; a history file of hashes that
+marks new failure groups and flaky tests across runs; `--fail-on`; no network requests. Options and exit codes:
+[`packages/cli`](packages/cli).
 
 ## Use the engine
 
@@ -65,8 +77,10 @@ the tests in [`packages/core/test`](packages/core/test) pin the output for each 
 
 | Claim | Where |
 |---|---|
+| No network code in the command line tool, and zero requests on every fixture | [`packages/cli/test/no-network.test.ts`](packages/cli/test/no-network.test.ts): a source grep, and every fixture run with Node's network functions replaced by traps |
+| The CLI's Markdown and JSON equal the tool page's exports | [`cli.test.ts`](packages/cli/test/cli.test.ts), [`packages/cli/test/dist.test.ts`](packages/cli/test/dist.test.ts) |
 | No network, storage or DOM API in the engine | [`no-network.test.ts`](packages/core/test/no-network.test.ts) on the source, [`dist.test.ts`](packages/core/test/dist.test.ts) on the files npm ships |
-| Zero dependencies, no install scripts | [`package.test.ts`](packages/core/test/package.test.ts), and CI installs the packed tarball into an empty project ([`pack-smoke.mjs`](scripts/pack-smoke.mjs)) |
+| Zero dependencies (the CLI: the engine only, pinned exactly), no install scripts | [`package.test.ts`](packages/core/test/package.test.ts), [`packages/cli/test/package.test.ts`](packages/cli/test/package.test.ts), and CI installs the packed tarballs into empty projects ([`pack-smoke.mjs`](scripts/pack-smoke.mjs)) |
 | The package on npm was built from this repository | npm provenance: the package page links the workflow run and commit that published it ([`release.yml`](.github/workflows/release.yml)) |
 | Deterministic results | [`golden.test.ts`](packages/core/test/golden.test.ts) |
 | A 10,000-test report in under 2 seconds; its comparison with 50 runs of history in under 1 second | [`perf.test.ts`](packages/core/test/perf.test.ts), its own CI step |

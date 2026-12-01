@@ -1,0 +1,150 @@
+import { parseArgs } from "node:util";
+
+/** Command-line arguments, read with `node:util` parseArgs (no library). */
+
+export type Format = "text" | "markdown" | "json";
+export type FailOn = "never" | "new-groups" | "failures";
+
+export interface Options {
+  paths: string[];
+  format: Format;
+  /** True when --format was given (it conflicts with --prompt). */
+  formatGiven: boolean;
+  out: string | null;
+  runs: "single" | "auto" | null;
+  suite: string | null;
+  runId: string | null;
+  commit: string | null;
+  history: string | null;
+  historyRuns: number;
+  historyWrite: boolean;
+  failOn: FailOn;
+  attribution: boolean;
+  prompt: boolean;
+  promptTestNames: boolean;
+  help: boolean;
+  version: boolean;
+}
+
+/** A usage error: exit code 2, the message is the tool's own words. */
+export class UsageError extends Error {}
+
+export const HISTORY_RUNS = { min: 5, max: 50, default: 20 } as const;
+
+export const USAGE = `Usage: ci-failure-triage [options] <path…>
+
+Groups the failures in test reports by cause and finds flaky tests, with fixed rules.
+Reads Playwright JSON, JUnit XML, Mochawesome JSON and CTRF JSON reports, and .zip archives of them.
+
+Paths are files, directories (searched for .json, .xml and .zip; node_modules and .git skipped)
+and quoted patterns with * ** ? ("reports/**/*.xml").
+
+Options:
+  --format text|markdown|json   Output format (default text). Markdown and JSON are the tool page's exports.
+  --out <file>                  Write the output to a file instead of standard output.
+  --runs single|auto            single: every report is one run (default for a directory, a pattern or --history).
+                                auto: each report is a run, shards merged (default for files named one by one).
+  --suite <name>                The suite's name in the history file (default: the file's, else "tests").
+  --run-id <id>                 The CI run's id in the history (default from CI variables).
+  --commit <sha>                The commit of the run; overrides the reports' own.
+  --history <file>              Compare the run with this history file, then add the run to it.
+  --history-runs <n>            Runs of history to compare with, ${HISTORY_RUNS.min}–${HISTORY_RUNS.max} (default ${HISTORY_RUNS.default}).
+  --no-history-write            Compare with the history file but do not change it.
+  --fail-on never|new-groups|failures
+                                Exit 1 when new failure groups appear (needs --history) or any test failed
+                                (default never).
+  --no-attribution              Leave the attribution line out of Markdown and JSON.
+  --prompt                      Print a redacted prompt (patterns and counts) to paste into your own assistant.
+  --prompt-test-names           Include test names in the prompt.
+  -h, --help                    Show this help.
+  -v, --version                 Show the version.
+
+Exit codes: 0 the analysis ran (whatever the tests did), 1 the --fail-on condition, 2 a usage error or
+nothing readable. No network requests. Fixed rules, no AI.
+`;
+
+function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
+  if (value === undefined) return undefined;
+  if ((allowed as readonly string[]).includes(value)) return value as T;
+  throw new UsageError(`--${name} must be one of ${allowed.join(", ")}.`);
+}
+
+export function readArgs(argv: string[]): Options {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      allowNegative: true,
+      strict: true,
+      options: {
+        format: { type: "string" },
+        out: { type: "string" },
+        runs: { type: "string" },
+        suite: { type: "string" },
+        "run-id": { type: "string" },
+        commit: { type: "string" },
+        history: { type: "string" },
+        "history-runs": { type: "string" },
+        "history-write": { type: "boolean", default: true },
+        "fail-on": { type: "string" },
+        attribution: { type: "boolean", default: true },
+        prompt: { type: "boolean", default: false },
+        "prompt-test-names": { type: "boolean", default: false },
+        help: { type: "boolean", short: "h", default: false },
+        version: { type: "boolean", short: "v", default: false },
+      },
+    });
+  } catch (e) {
+    // parseArgs names the option it did not know; its message is about the arguments, not about any report.
+    throw new UsageError(e instanceof Error ? e.message.split("\n")[0]! : "Invalid arguments.");
+  }
+  const v = parsed.values;
+  const format = oneOf("format", v.format, ["text", "markdown", "json"] as const);
+  const runs = oneOf("runs", v.runs, ["single", "auto"] as const);
+  const failOn = oneOf("fail-on", v["fail-on"], ["never", "new-groups", "failures"] as const) ?? "never";
+
+  let historyRuns: number = HISTORY_RUNS.default;
+  if (v["history-runs"] !== undefined) {
+    const n = Number(v["history-runs"]);
+    if (!Number.isInteger(n) || n < HISTORY_RUNS.min || n > HISTORY_RUNS.max) {
+      throw new UsageError(`--history-runs must be a whole number from ${HISTORY_RUNS.min} to ${HISTORY_RUNS.max}.`);
+    }
+    historyRuns = n;
+  }
+  const commit = v.commit ?? null;
+  if (commit !== null && !/^[0-9a-f]{7,64}$/i.test(commit.trim())) throw new UsageError("--commit must be a commit id: 7 to 64 hexadecimal characters.");
+  const runId = v["run-id"] ?? null;
+  if (runId !== null && !/^[A-Za-z0-9._:-]{1,128}$/.test(runId)) throw new UsageError("--run-id may hold letters, digits and . _ : - (1 to 128 characters).");
+  const suite = v.suite ?? null;
+  if (suite !== null && !suite.trim()) throw new UsageError("--suite must not be empty.");
+
+  const opts: Options = {
+    paths: parsed.positionals,
+    format: format ?? "text",
+    formatGiven: format !== undefined,
+    out: v.out ?? null,
+    runs: runs ?? null,
+    suite,
+    runId,
+    commit: commit?.trim().toLowerCase() ?? null,
+    history: v.history ?? null,
+    historyRuns,
+    historyWrite: v["history-write"] !== false,
+    failOn,
+    attribution: v.attribution !== false,
+    prompt: v.prompt === true,
+    promptTestNames: v["prompt-test-names"] === true,
+    help: v.help === true,
+    version: v.version === true,
+  };
+  if (opts.help || opts.version) return opts;
+  if (!opts.paths.length) throw new UsageError("Name at least one report file, directory or pattern.");
+  if (opts.prompt && opts.formatGiven) throw new UsageError("--prompt prints the prompt; leave --format out.");
+  if (opts.promptTestNames && !opts.prompt) throw new UsageError("--prompt-test-names needs --prompt.");
+  if (opts.failOn === "new-groups" && !opts.history) throw new UsageError("--fail-on new-groups needs --history <file>.");
+  if (!opts.history && (v["history-runs"] !== undefined || v["history-write"] === false)) {
+    throw new UsageError("--history-runs and --no-history-write need --history <file>.");
+  }
+  return opts;
+}
