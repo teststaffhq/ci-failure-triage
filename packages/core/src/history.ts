@@ -123,10 +123,13 @@ export function emptyHistory(suite: string): History {
   return { schema: HISTORY_SCHEMA, fingerprintVersion: FINGERPRINT_VERSION, suite: cleanSuite(suite), runs: [] };
 }
 
+/** An ISO time a history file accepts (years 0000–9999), else null: a report's odd timestamp never breaks the file. */
 function isoTime(v: number | string | Date | null | undefined): string | null {
   if (v === null || v === undefined) return null;
   const t = v instanceof Date ? v.getTime() : typeof v === "number" ? v : Date.parse(v);
-  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+  if (!Number.isFinite(t) || Math.abs(t) > 8.64e15) return null;
+  const iso = new Date(t).toISOString();
+  return ISO_TIME.test(iso) ? iso : null;
 }
 
 function latestRunTests(result: Result): { runId: string | null; tests: TestResult[] } {
@@ -217,40 +220,50 @@ function validRun(v: unknown): HistoryRun | null {
 }
 
 /**
- * Reads a history file. Strict: anything that is not a key, a fingerprint, a status letter, a commit, an id, a time or
- * the suite makes the file malformed, so a tampered cache entry cannot carry text into a comment.
+ * Reads a history file. Strict: a run holding anything that is not a key, a fingerprint, a status letter, a commit, an
+ * id or a time is dropped, and a bad header makes the file malformed, so a tampered cache entry cannot carry text
+ * into a comment.
  */
-export function parseHistory(text: string): { history: History; problem: null } | { history: null; problem: HistoryProblem } {
-  if (text.length > MAX_HISTORY_TEXT) return { history: null, problem: "too-large" };
+export function parseHistory(
+  text: string,
+): { history: History; problem: null; droppedRuns: number } | { history: null; problem: HistoryProblem; droppedRuns: 0 } {
+  if (text.length > MAX_HISTORY_TEXT) return { history: null, problem: "too-large", droppedRuns: 0 };
   let v: unknown;
   try {
     v = JSON.parse(text);
   } catch {
-    return { history: null, problem: "malformed" };
+    return { history: null, problem: "malformed", droppedRuns: 0 };
   }
-  if (!v || typeof v !== "object" || Array.isArray(v)) return { history: null, problem: "malformed" };
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { history: null, problem: "malformed", droppedRuns: 0 };
   const h = v as Record<string, unknown>;
-  if (h["schema"] !== HISTORY_SCHEMA) return { history: null, problem: "unsupported-schema" };
+  if (h["schema"] !== HISTORY_SCHEMA) return { history: null, problem: "unsupported-schema", droppedRuns: 0 };
   const version = h["fingerprintVersion"];
   const suite = h["suite"];
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return { history: null, problem: "malformed" };
-  if (typeof suite !== "string" || cleanSuite(suite) !== suite) return { history: null, problem: "malformed" };
-  if (!Array.isArray(h["runs"])) return { history: null, problem: "malformed" };
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return { history: null, problem: "malformed", droppedRuns: 0 };
+  if (typeof suite !== "string" || cleanSuite(suite) !== suite) return { history: null, problem: "malformed", droppedRuns: 0 };
+  if (!Array.isArray(h["runs"])) return { history: null, problem: "malformed", droppedRuns: 0 };
+  // A run that fails the check is dropped (never passed on); the others still count.
   const runs: HistoryRun[] = [];
+  let droppedRuns = 0;
   for (const r of h["runs"]) {
     const run = validRun(r);
-    if (!run) return { history: null, problem: "malformed" };
-    runs.push(run);
+    if (run) runs.push(run);
+    else droppedRuns++;
   }
-  return { history: { schema: HISTORY_SCHEMA, fingerprintVersion: version, suite, runs: runs.slice(-HISTORY_MAX_RUNS) }, problem: null };
+  return { history: { schema: HISTORY_SCHEMA, fingerprintVersion: version, suite, runs: runs.slice(-HISTORY_MAX_RUNS) }, problem: null, droppedRuns };
 }
 
 /**
  * Compares the result's latest run with the newest `window` runs of a history (default 20). Clusters are new or
  * seen by their fingerprints; flaky tests by the CI rules: passed on a retry, or failed and passed on one commit.
- * `excludeId` leaves out a history run with the current run's id (the same run saved earlier).
+ * `excludeId` leaves out a history run with the current run's id (the same run saved earlier); `commit` overrides the
+ * current run's commit (pass the same value as to `historyEntry`).
  */
-export function compareWithHistory(result: Result, history: History, options: { window?: number; excludeId?: string | null } = {}): HistoryComparison {
+export function compareWithHistory(
+  result: Result,
+  history: History,
+  options: { window?: number; excludeId?: string | null; commit?: string | null } = {},
+): HistoryComparison {
   const window = Math.max(1, Math.min(Math.floor(options.window ?? DEFAULT_WINDOW), HISTORY_MAX_RUNS));
   const past = history.runs.filter((r) => !options.excludeId || r.id !== options.excludeId).slice(-window);
   const versionOk = history.fingerprintVersion === FINGERPRINT_VERSION;
@@ -288,7 +301,7 @@ export function compareWithHistory(result: Result, history: History, options: { 
   }
 
   // Flaky: each current test over the compared runs plus this one.
-  const commits = [...past.map((r) => r.commit), current?.commit ?? null];
+  const commits = [...past.map((r) => r.commit), commitFrom(options.commit) ?? current?.commit ?? null];
   const flaky: FlakyComparison[] = [];
   for (const t of tests) {
     const strip: (HistoryStatus | null)[] = past.map((r) => r.tests[t.key] ?? null);

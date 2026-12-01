@@ -52,6 +52,18 @@ describe("runs: single", () => {
     ]);
   });
 
+  it("orders one job's reports by time, so a re-run's later pass is the test's last word", async () => {
+    const first = ctrf("results.json", [{ name: "x", status: "failed", message: BOOM }], { start: T0 });
+    const rerun = ctrf("results-rerun.json", [{ name: "x", status: "passed" }], { start: T0 + 300_000 });
+    for (const files of [
+      [first, rerun],
+      [rerun, first],
+    ]) {
+      const r = await analyze(files, { runs: "single" });
+      expect(r.tests.map((t) => t.status)).toEqual(["flaky"]);
+    }
+  });
+
   it("is the page's behaviour by default", async () => {
     const files = SCENARIOS["mochawesome-two-runs"]!.map((f) => fixture(f));
     expect((await analyze(files)).runs).toHaveLength(2);
@@ -127,6 +139,15 @@ describe("history entry and file", () => {
     expect(historyEntry(r, { id: "has space" }).id).toBe(r.runs[0]!.id);
   });
 
+  it("an odd report timestamp (micro- or nanoseconds) never breaks the file", async () => {
+    for (const start of [T0 * 1000, T0 * 1_000_000]) {
+      const r = await one([{ name: "a", status: "passed" }], { start });
+      const e = historyEntry(r, { id: "1-1", at: T0 });
+      expect(e.at === null || /^\d{4}-/.test(e.at)).toBe(true);
+      expect(parseHistory(serializeHistory(appendHistory(emptyHistory("e2e"), e))).droppedRuns).toBe(0);
+    }
+  });
+
   it("the report's own start wins over the job's", async () => {
     const r = await one([{ name: "a", status: "passed" }], { start: T0 });
     expect(historyEntry(r, { at: T0 + 1000 }).at).toBe(new Date(T0).toISOString());
@@ -173,25 +194,38 @@ describe("history entry and file", () => {
   it("round-trips through parseHistory", async () => {
     const r = await one([{ name: "b", status: "failed", message: BOOM }], { commit: C1 });
     const h = appendHistory(emptyHistory("e2e"), historyEntry(r, { id: "1-1", at: T0 }));
-    expect(parseHistory(serializeHistory(h))).toEqual({ history: h, problem: null });
+    expect(parseHistory(serializeHistory(h))).toEqual({ history: h, problem: null, droppedRuns: 0 });
   });
 
   it("refuses anything that is not a hash, a letter, a commit, an id or a time", () => {
     const ok = hist([run("1-1", { t0123456789abcd: "P" }, ["0123456789abcd"], C1)]);
     expect(parseHistory(serializeHistory(ok)).problem).toBeNull();
-    const bad: unknown[] = [
+    const badHeader: unknown[] = [
       { ...ok, schema: "ci-failure-triage-history/2" },
       { ...ok, suite: "has space" },
       { ...ok, fingerprintVersion: "1" },
-      hist([run("1-1", { "checkout pays": "P" })]),
-      hist([run("1-1", { t0123456789abcd: "passed" as "P" })]),
-      hist([run("1-1", {}, ["[click](https://example.test)"])]),
-      hist([run("1 1", {})]),
-      hist([{ ...run("1-1", {}), commit: "main" }]),
-      hist([{ ...run("1-1", {}), at: "yesterday" }]),
-      hist([{ ...run("1-1", {}), groups: "x" as unknown as string[] }]),
+      { ...ok, runs: {} },
     ];
-    for (const b of bad) expect(parseHistory(JSON.stringify(b)).problem, JSON.stringify(b)).not.toBeNull();
+    for (const b of badHeader) expect(parseHistory(JSON.stringify(b)).problem, JSON.stringify(b)).not.toBeNull();
+    // A bad run is dropped; the good ones still count.
+    const badRuns: HistoryRun[] = [
+      run("1-1", { "checkout pays": "P" }),
+      run("1-1", { t0123456789abcd: "passed" as "P" }),
+      run("1-1", {}, ["[click](https://example.test)"]),
+      run("1 1", {}),
+      { ...run("1-1", {}), commit: "main" },
+      { ...run("1-1", {}), at: "yesterday" },
+      { ...run("1-1", {}), groups: "x" as unknown as string[] },
+    ];
+    for (const b of badRuns) {
+      const parsed = parseHistory(JSON.stringify(hist([b, ok.runs[0]!])));
+      expect(parsed.problem, JSON.stringify(b)).toBeNull();
+      expect(parsed.droppedRuns, JSON.stringify(b)).toBe(1);
+      expect(parsed.history!.runs).toEqual(ok.runs);
+    }
+    const proto = parseHistory(serializeHistory(ok).replace('"tests":{', '"tests":{"__proto__":"P",'));
+    expect(proto.droppedRuns).toBe(1);
+    expect(proto.history!.runs).toEqual([]);
     expect(parseHistory("{").problem).toBe("malformed");
     expect(parseHistory("[]").problem).toBe("malformed");
     expect(parseHistory(JSON.stringify({ ...ok, schema: "x" })).problem).toBe("unsupported-schema");
@@ -284,6 +318,14 @@ describe("compareWithHistory", () => {
     const runs = [run("1-1", { [key("a")]: "P" }, [], C1), run("2-1", { [key("b")]: "P" }, [], C2)];
     const c = compareWithHistory(r, hist(runs));
     expect(c.flaky.map((f) => [f.name, f.labels, f.flakyRuns, f.ranRuns, f.commit])).toEqual([["a", ["same-commit"], 1, 2, C1]]);
+  });
+
+  it("the commit option sets the current run's commit, as historyEntry's does", async () => {
+    const r = await one(tests);
+    const key = r.tests.find((t) => t.name === "a")!.key;
+    const h = hist([run("1-1", { [key]: "P" }, [], C1)]);
+    expect(compareWithHistory(r, h).flaky).toEqual([]);
+    expect(compareWithHistory(r, h, { commit: C1 }).flaky.map((f) => f.labels)).toEqual([["same-commit"]]);
   });
 
   it("leaves out the current run when it was saved before", async () => {

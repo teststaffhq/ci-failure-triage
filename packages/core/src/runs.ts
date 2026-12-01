@@ -100,7 +100,10 @@ export function buildRuns(loaded: LoadedReport[], mode: "auto" | "single" = "aut
   const drafts: { run: Run; tests: TestResult[]; dropIndex: number }[] = [];
 
   for (const group of shardGroups(loaded, mode)) {
-    const members = [...group.members].sort((a, b) => (a.report.shard?.current ?? 0) - (b.report.shard?.current ?? 0) || compareStrings(a.file, b.file));
+    const byShard = (a: LoadedReport, b: LoadedReport) => (a.report.shard?.current ?? 0) - (b.report.shard?.current ?? 0) || compareStrings(a.file, b.file);
+    // One CI job's reports in the order they were written, so a re-run's later pass is a test's last word.
+    const time = (l: LoadedReport) => l.report.startedAt ?? l.fileTime ?? Number.MAX_SAFE_INTEGER;
+    const members = [...group.members].sort(mode === "single" ? (a, b) => time(a) - time(b) || byShard(a, b) : byShard);
     const id = "r" + hash(members.map((m) => m.contentHash).sort().join("|"));
     const format: Format = members[0]!.report.format;
     const starts = members.map((m) => m.report.startedAt).filter((t): t is number => t !== null);
