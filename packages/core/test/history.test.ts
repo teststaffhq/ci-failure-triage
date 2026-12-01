@@ -259,6 +259,9 @@ describe("history entry and file", () => {
     expect(cleanSuite("@@@")).toBe("tests");
     expect(cleanSuite("")).toBe("tests");
     expect(cleanSuite("a".repeat(100))).toHaveLength(64);
+    // Cleaning a cleaned name changes nothing, even when the cut ends on a dash.
+    for (const s of ["a".repeat(63) + " b", "x".repeat(64) + "-y", "-.-a b-"]) expect(cleanSuite(cleanSuite(s))).toBe(cleanSuite(s));
+    expect(cleanSuite("a".repeat(63) + " b")).toBe("a".repeat(63));
   });
 });
 

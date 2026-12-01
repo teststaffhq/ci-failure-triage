@@ -212,7 +212,49 @@ describe("comment escaping", () => {
   });
 });
 
+describe("GitHub's fence limits", () => {
+  it("no backtick run longer than 40 survives, so code spans (GitHub: up to 80) and blocks (255) always close", async () => {
+    const ticks = (n: number) => "`".repeat(n);
+    const evil = `@octocat [click](https://evil.example) ![p](https://evil.example/p.png) <b>bold</b>`;
+    const result = await single(
+      [
+        { name: `${ticks(80)} ${evil}`, status: "failed", message: `Error: x
+${ticks(255)}
+</details>
+
+${evil}
+
+# Big heading`, file: `${ticks(81)}.spec.ts` },
+        { name: `${ticks(300)}`, status: "passed", flaky: true, message: `Error: ${ticks(100)} y`, file: "f.spec.ts" },
+      ],
+      { start: T0 },
+    );
+    for (const history of [emptyHistory("e2e"), await mainHistory(6)]) {
+      const md = exportComment(result, compareWithHistory(result, history), { suite: "e2e" });
+      const longest = Math.max(...(md.match(/`+/g) ?? [""]).map((r) => r.length));
+      expect(longest).toBeLessThanOrEqual(41);
+      const outside = textOutsideCode(render(md));
+      expect(outside).not.toContain("@");
+      expect(outside).not.toMatch(/<a |<b>|<h1>/);
+    }
+  });
+});
+
 describe("comment caps", () => {
+  it("caps are clamped: negative, fractional or huge values cannot lift the limit", async () => {
+    const result = await pullRequestRun();
+    const cmp = compareWithHistory(result, emptyHistory("e2e"));
+    const md = exportComment(result, cmp, { maxGroups: -1, maxFlaky: 2.7, maxEvidence: Number.NaN, maxChars: 10 });
+    expect(md).toContain("…and 3 more groups in the job summary.");
+    expect(md).toContain("### Flaky tests");
+    expect(md.length).toBeLessThan(10_000);
+  });
+
+  it("an empty run or one with skipped tests only does not say all passed", async () => {
+    const skipped = await single([{ name: "a", status: "skipped" }]);
+    expect(exportComment(skipped, compareWithHistory(skipped, emptyHistory("e2e")))).toContain("No test ran: 1 skipped");
+  });
+
   it("a 10,000-test report with hundreds of groups and flaky tests stays under the limit", async () => {
     const long = "x".repeat(400);
     const many: SynthTest[] = [];

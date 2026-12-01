@@ -44,9 +44,23 @@ function longestRun(text: string, ch: string): number {
   return best;
 }
 
+/** Backtick runs longer than this are split with a zero-width space (GitHub reads a fence of 81+ as text). */
+const MAX_TICKS = 40;
+const LONG_TICKS = new RegExp(`\`{${MAX_TICKS + 1},}`, "g");
+const TICK_CHUNKS = new RegExp(`\`{1,${MAX_TICKS}}`, "g");
+const ZWSP = String.fromCharCode(0x200b);
+
+/**
+ * Splits every run of more than MAX_TICKS backticks, so the fence around the text stays short: GitHub ends a code span
+ * fence at 80 backticks and a code block fence at 255, and a longer one would let the text out of its code.
+ */
+function shortTicks(text: string): string {
+  return text.replace(LONG_TICKS, (run) => run.match(TICK_CHUNKS)!.join(ZWSP));
+}
+
 /** An inline code span that holds any text, backticks included. */
 export function codeSpan(text: string): string {
-  const t = text.replace(/\n/g, " ");
+  const t = shortTicks(text.replace(/\n/g, " "));
   const fence = "`".repeat(longestRun(t, "`") + 1);
   const pad = t.startsWith("`") || t.endsWith("`") || t.startsWith(" ") ? " " : "";
   return `${fence}${pad}${t}${pad}${fence}`;
@@ -54,8 +68,9 @@ export function codeSpan(text: string): string {
 
 /** A fenced block that holds any text. */
 export function codeBlock(text: string, lang = "text"): string {
-  const fence = "`".repeat(Math.max(3, longestRun(text, "`") + 1));
-  return `${fence}${lang}\n${text}\n${fence}`;
+  const t = shortTicks(text);
+  const fence = "`".repeat(Math.max(3, longestRun(t, "`") + 1));
+  return `${fence}${lang}\n${t}\n${fence}`;
 }
 
 function plural(n: number, one: string, many = `${one}s`): string {
@@ -290,6 +305,8 @@ export function exportPrompt(result: Result, options: PromptOptions = {}): strin
 
 /** A comment stays under this many characters (GitHub allows 65,536; the rest is room for a later summary). */
 export const COMMENT_MAX_CHARS = 61_000;
+/** `maxChars` below this is raised to it. */
+const MIN_CHARS = 10_000;
 
 /** The comment's hidden first line: one comment per suite is found by it and edited in place. */
 export function commentMarker(suite: string | null | undefined): string {
@@ -319,7 +336,6 @@ export interface CommentOptions {
 /** □ passed · ⬒ passed on a retry · ■ failed · · not run (skipped or absent): the portal's shapes. */
 const SHAPE: Record<HistoryStatus, string> = { P: "□", R: "⬒", F: "■", S: "·" };
 const FLAKY_WHY: Record<FlakyComparison["labels"][number], string> = { retry: "passed on a retry", "same-commit": "failed and passed on one commit" };
-const ZWSP = String.fromCharCode(0x200b);
 const MAX_PATTERN = 300;
 const MAX_NAME = 200;
 const MAX_FRAME = 120;
@@ -399,8 +415,10 @@ interface Caps {
  * until it fits.
  */
 export function exportComment(result: Result, comparison: HistoryComparison, options: CommentOptions = {}): string {
-  const limit = options.maxChars ?? COMMENT_MAX_CHARS;
-  const first: Caps = { groups: options.maxGroups ?? 10, flaky: options.maxFlaky ?? 10, evidence: options.maxEvidence ?? 3 };
+  const cap = (v: number | undefined, fallback: number) => (v === undefined || !Number.isFinite(v) ? fallback : Math.max(0, Math.floor(v)));
+  // The smallest step (no table rows) is a few thousand characters at most, so any limit from MIN_CHARS holds.
+  const limit = Math.max(MIN_CHARS, cap(options.maxChars, COMMENT_MAX_CHARS));
+  const first: Caps = { groups: cap(options.maxGroups, 10), flaky: cap(options.maxFlaky, 10), evidence: cap(options.maxEvidence, 3) };
   const steps: Caps[] = [first, { ...first, evidence: Math.min(first.evidence, 1) }, { groups: 5, flaky: 5, evidence: 0 }, { groups: 1, flaky: 1, evidence: 0 }, { groups: 0, flaky: 0, evidence: 0 }];
   let md = "";
   for (const caps of steps) {
@@ -453,8 +471,9 @@ function renderComment(result: Result, cmp: HistoryComparison, options: CommentO
     const failing = groups.filter((x) => x.c.testKeys.some((k) => failedKeys.has(k))).length;
     head.push(`${many(failed, "test")} failed in ${many(failing, "group")}`);
   } else if (latest?.didNotStart) head.push("The run did not start");
+  else if (!ran) head.push(skipped ? `No test ran: ${num(skipped)} skipped` : "No test ran");
   else head.push(ran === 1 ? "The test passed" : `All ${many(ran, "test")} passed`);
-  if (skipped) head.push(`${num(skipped)} skipped`);
+  if (skipped && (ran || failed || latest?.didNotStart)) head.push(`${num(skipped)} skipped`);
   if (cmp.flaky.length) head.push(many(cmp.flaky.length, "flaky test"));
   if (cmp.newUnknownReason === null) head.push(`compared with the last ${many(cmp.comparedRuns, "run")} on ${branch}${cmp.smallSample ? " (small sample)" : ""}`);
   else if (cmp.newUnknownReason === "fingerprint-version" && cmp.comparedRuns)

@@ -9,7 +9,10 @@ For the GitHub Action. Results and the existing exports are unchanged (the JSON 
   those seen before on the default branch, flaky tests with their run strips, notes and a footer (attribution on by
   default). Every report string sits in a code span or a fenced block (`|` escaped in tables), so nothing from a
   report renders as a link, image, mention or HTML. Caps: 10 groups per table, 10 flaky tests, evidence for 3 groups,
-  then fewer until the comment is under `COMMENT_MAX_CHARS` (61,000).
+  then fewer until the comment is under `COMMENT_MAX_CHARS` (61,000, or `maxChars` for a job summary).
+- Code spans and blocks in the Markdown exports split backtick runs longer than 40 with a zero-width space: GitHub
+  ends a code span fence at 80 backticks and a block fence at 255, and a longer run let report text out of its code.
+- `cleanSuite` gives the same name when run twice (a cut at 64 characters could end on a dash).
 
 ## 1.1.0 (2026-12-01)
 

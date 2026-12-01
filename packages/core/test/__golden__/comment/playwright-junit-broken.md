@@ -1,7 +1,7 @@
 <!-- ci-failure-triage:e2e -->
 ## CI Failure Triage · `e2e`
 
-All 0 tests passed
+No test ran
 
 No history on `main` yet: the next run on `main` starts it.
 

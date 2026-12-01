@@ -112,10 +112,9 @@ const LETTER: Record<Status, HistoryStatus> = { passed: "P", failed: "F", flaky:
 
 /** A suite name for files, cache keys and headings: `[A-Za-z0-9._-]`, 1–64 characters ("tests" when nothing is left). */
 export function cleanSuite(suite: string | null | undefined): string {
-  const s = (suite ?? "")
-    .replace(/[^A-Za-z0-9._-]+/g, "-")
-    .replace(/^[-.]+|-+$/g, "")
-    .slice(0, 64);
+  // Trimmed again after the cut, so cleaning a cleaned name changes nothing (a cut could end on a "-").
+  const trim = (v: string) => v.replace(/^[-.]+|-+$/g, "");
+  const s = trim(trim((suite ?? "").replace(/[^A-Za-z0-9._-]+/g, "-")).slice(0, 64));
   return s || "tests";
 }
 
