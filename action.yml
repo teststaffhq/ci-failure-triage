@@ -37,6 +37,14 @@ inputs:
     description: "never (default): the step never fails because of the tests. failures: fail when a test failed or the run did not start. new-groups: fail when a failure group is new compared with the default branch."
     required: false
     default: never
+  teststaff-api-key:
+    description: "TestStaff clients: your portal key, from a repository secret such as TESTSTAFF_API_KEY. Sends the run's counts and each test's name, file, status, retries and duration (never messages or stacks) to your portal. Empty: nothing is sent."
+    required: false
+    default: ""
+  teststaff-url:
+    description: The TestStaff site the run is sent to (https).
+    required: false
+    default: https://teststaff.com
 
 outputs:
   failed-tests:

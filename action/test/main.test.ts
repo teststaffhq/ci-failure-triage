@@ -215,6 +215,14 @@ describe("the pull-request comment", () => {
     }
   });
 
+  it("the job summary and the comment say nothing was sent to TestStaff when the post is off", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { inputs, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.report.posted).toBeNull();
+    expect(repo.ingested).toEqual([]);
+    expect(repo.on(7)[0]!.body).toContain("nothing was sent to TestStaff");
+  });
+
   it("the caps hold on a 10,000-test report", async () => {
     const tests: T[] = [];
     for (let i = 0; i < 10_000; i++) {
@@ -227,6 +235,90 @@ describe("the pull-request comment", () => {
     expect(r.report.comment).toBe("created");
     expect(repo.on(7)[0]!.body.length).toBeLessThan(COMMENT_MAX_CHARS);
     expect(Buffer.byteLength(r.summary)).toBeLessThan(1_000_000);
+  });
+});
+
+describe("the TestStaff portal post (teststaff-api-key)", () => {
+  const KEY = `tsk_ab12cd34_${"s".repeat(43)}`;
+  const posting = { ...inputs, "teststaff-api-key": KEY, "teststaff-url": "https://teststaff.test" };
+
+  it("sends ingestBody with the key, the pull request's head, the run link and a per-suite idempotency key", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { inputs: posting, runId: 555, attempt: 3, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.report.posted).toBe(true);
+    expect(repo.ingested).toHaveLength(1);
+    const { headers, body } = repo.ingested[0]!;
+    expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
+    expect(headers.get("idempotency-key")).toMatch(/^555-3-[0-9a-f]{16}$/);
+    expect(body).toMatchObject({
+      suite: "e2e",
+      passed: 1,
+      failed: 2,
+      flaky: 1,
+      commit_sha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      run_url: "https://github.com/o/r/actions/runs/555",
+    });
+    expect((body["tests"] as { name: string; status: string }[]).map((t) => [t.name, t.status]).sort()).toEqual([
+      ["cart › shows the total", "failed"],
+      ["checkout › pays", "flaky"],
+      ["orders › saves", "failed"],
+      ["search › filters", "passed"],
+    ]);
+    // Never messages, stacks or groups.
+    expect(JSON.stringify(body)).not.toContain("TypeError");
+    expect(JSON.stringify(body)).not.toContain("order service");
+    // The footers say what was sent; the key is nowhere in the comment, summary or log.
+    expect(repo.on(7)[0]!.body).toContain("sent to your TestStaff portal");
+    expect(r.summary).toContain("sent to your TestStaff portal");
+    expect(r.infos.join("\n")).toContain("Sent the run to TestStaff (teststaff.test).");
+    expect(r.infos.join("\n")).toContain("were sent to your TestStaff portal; nothing else left this machine.");
+    const everything = [repo.on(7)[0]!.body, r.summary, ...r.infos, ...r.warnings].join("\n");
+    expect(everything).not.toContain(KEY);
+    // GitHub never gets the TestStaff key, TestStaff never gets the GitHub token.
+    for (const c of repo.calls) expect(c.auth).toBe(c.url.startsWith("https://teststaff.test/") ? `Bearer ${KEY}` : "Bearer ghs_test_token");
+  });
+
+  it("two suites of one job get two runs in the portal", async () => {
+    const repo = new Repo();
+    await job(repo, { inputs: posting, files: { "reports/r.json": ctrf(failingPr) } });
+    await job(repo, { inputs: { ...posting, suite: "unit" }, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(new Set(repo.ingested.map((i) => i.headers.get("idempotency-key"))).size).toBe(2);
+  });
+
+  it("a refused key or TestStaff down: a warning, the old footer, the comment still posted, the step not failed", async () => {
+    for (const answers of [[401], [503, 503]]) {
+      const repo = new Repo();
+      repo.ingestAnswers = [...answers];
+      const r = await job(repo, { inputs: { ...posting, "fail-on": "new-groups" }, files: { "reports/r.json": ctrf(failingPr) } });
+      expect(r.report.posted).toBe(false);
+      expect(repo.ingested).toHaveLength(answers.length);
+      expect(r.failed).toBeNull();
+      expect(r.warnings.join("\n")).toContain(answers[0] === 401 ? "The TestStaff key was refused: check the repository secret." : "TestStaff answered 503.");
+      expect(r.report.comment).toBe("created");
+      expect(repo.on(7)[0]!.body).toContain("nothing was sent to TestStaff");
+      expect(r.warnings.join("\n")).not.toContain(KEY);
+    }
+  });
+
+  it("fail-on failures still decides the step when the post fails", async () => {
+    const repo = new Repo();
+    repo.ingestAnswers = [401];
+    const r = await job(repo, { inputs: { ...posting, "fail-on": "failures" }, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.failed).toMatch(/2 test\(s\) failed/);
+  });
+
+  it("posts on pushes too, and without a pull request", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { event: "push", inputs: posting, files: { "reports/r.json": ctrf(cleanPr) } });
+    expect(r.report.posted).toBe(true);
+    expect(repo.ingested[0]!.body).toMatchObject({ passed: 3, failed: 0, commit_sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+  });
+
+  it("an http teststaff-url is a setup error; nothing is read or sent", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { inputs: { ...posting, "teststaff-url": "http://teststaff.test" }, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.failed).toBe('The input "teststaff-url" must be an https address.');
+    expect(repo.calls).toEqual([]);
   });
 });
 
@@ -296,7 +388,7 @@ describe("inputs, outputs and the exit", () => {
   it("action.yml declares the inputs the code reads and the outputs it sets; versions agree", () => {
     const yml = readFileSync(new URL("../../action.yml", import.meta.url), "utf8");
     const section = (name: string) => [...(yml.split(new RegExp(`^${name}:\\s*$`, "m"))[1] ?? "").split(/^\S/m)[0]!.matchAll(/^ {2}([a-z-]+):/gm)].map((m) => m[1]);
-    expect(section("inputs").sort()).toEqual(["attribution", "comment", "fail-on", "github-token", "history-runs", "reports", "save-history", "suite"]);
+    expect(section("inputs").sort()).toEqual(["attribution", "comment", "fail-on", "github-token", "history-runs", "reports", "save-history", "suite", "teststaff-api-key", "teststaff-url"]);
     expect(section("outputs").sort()).toEqual(["failed-tests", "flaky-tests", "groups", "new-groups", "report-json"]);
     expect(yml).toMatch(/using: node24/);
     // GitHub Marketplace refuses a description of 125 characters or more.

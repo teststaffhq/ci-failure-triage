@@ -1,4 +1,4 @@
-// ci-failure-triage action 1.0.1 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
+// ci-failure-triage action 1.1.0 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
 import { createRequire as __ctCreateRequire } from "node:module";
 const require = __ctCreateRequire(import.meta.url);
 var __create = Object.create;
@@ -5061,22 +5061,22 @@ var require_formdata = __commonJS({
         name = webidl.converters.USVString(name, prefix2, "name");
         value = isBlobLike(value) ? webidl.converters.Blob(value, prefix2, "value", { strict: false }) : webidl.converters.USVString(value, prefix2, "value");
         filename = arguments.length === 3 ? webidl.converters.USVString(filename, prefix2, "filename") : void 0;
-        const entry = makeEntry(name, value, filename);
-        this[kState].push(entry);
+        const entry2 = makeEntry(name, value, filename);
+        this[kState].push(entry2);
       }
       delete(name) {
         webidl.brandCheck(this, _FormData);
         const prefix2 = "FormData.delete";
         webidl.argumentLengthCheck(arguments, 1, prefix2);
         name = webidl.converters.USVString(name, prefix2, "name");
-        this[kState] = this[kState].filter((entry) => entry.name !== name);
+        this[kState] = this[kState].filter((entry2) => entry2.name !== name);
       }
       get(name) {
         webidl.brandCheck(this, _FormData);
         const prefix2 = "FormData.get";
         webidl.argumentLengthCheck(arguments, 1, prefix2);
         name = webidl.converters.USVString(name, prefix2, "name");
-        const idx = this[kState].findIndex((entry) => entry.name === name);
+        const idx = this[kState].findIndex((entry2) => entry2.name === name);
         if (idx === -1) {
           return null;
         }
@@ -5087,14 +5087,14 @@ var require_formdata = __commonJS({
         const prefix2 = "FormData.getAll";
         webidl.argumentLengthCheck(arguments, 1, prefix2);
         name = webidl.converters.USVString(name, prefix2, "name");
-        return this[kState].filter((entry) => entry.name === name).map((entry) => entry.value);
+        return this[kState].filter((entry2) => entry2.name === name).map((entry2) => entry2.value);
       }
       has(name) {
         webidl.brandCheck(this, _FormData);
         const prefix2 = "FormData.has";
         webidl.argumentLengthCheck(arguments, 1, prefix2);
         name = webidl.converters.USVString(name, prefix2, "name");
-        return this[kState].findIndex((entry) => entry.name === name) !== -1;
+        return this[kState].findIndex((entry2) => entry2.name === name) !== -1;
       }
       set(name, value, filename = void 0) {
         webidl.brandCheck(this, _FormData);
@@ -5108,16 +5108,16 @@ var require_formdata = __commonJS({
         name = webidl.converters.USVString(name, prefix2, "name");
         value = isBlobLike(value) ? webidl.converters.Blob(value, prefix2, "name", { strict: false }) : webidl.converters.USVString(value, prefix2, "name");
         filename = arguments.length === 3 ? webidl.converters.USVString(filename, prefix2, "name") : void 0;
-        const entry = makeEntry(name, value, filename);
-        const idx = this[kState].findIndex((entry2) => entry2.name === name);
+        const entry2 = makeEntry(name, value, filename);
+        const idx = this[kState].findIndex((entry3) => entry3.name === name);
         if (idx !== -1) {
           this[kState] = [
             ...this[kState].slice(0, idx),
-            entry,
-            ...this[kState].slice(idx + 1).filter((entry2) => entry2.name !== name)
+            entry2,
+            ...this[kState].slice(idx + 1).filter((entry3) => entry3.name !== name)
           ];
         } else {
-          this[kState].push(entry);
+          this[kState].push(entry2);
         }
       }
       [nodeUtil.inspect.custom](depth, options) {
@@ -9014,16 +9014,16 @@ var require_env_http_proxy_agent = __commonJS({
           return false;
         }
         for (let i = 0; i < this.#noProxyEntries.length; i++) {
-          const entry = this.#noProxyEntries[i];
-          if (entry.port && entry.port !== port) {
+          const entry2 = this.#noProxyEntries[i];
+          if (entry2.port && entry2.port !== port) {
             continue;
           }
-          if (!/^[.*]/.test(entry.hostname)) {
-            if (hostname === entry.hostname) {
+          if (!/^[.*]/.test(entry2.hostname)) {
+            if (hostname === entry2.hostname) {
               return false;
             }
           } else {
-            if (hostname.endsWith(entry.hostname.replace(/^\*/, ""))) {
+            if (hostname.endsWith(entry2.hostname.replace(/^\*/, ""))) {
               return false;
             }
           }
@@ -9035,13 +9035,13 @@ var require_env_http_proxy_agent = __commonJS({
         const noProxySplit = noProxyValue.split(/[,\s]/);
         const noProxyEntries = [];
         for (let i = 0; i < noProxySplit.length; i++) {
-          const entry = noProxySplit[i];
-          if (!entry) {
+          const entry2 = noProxySplit[i];
+          if (!entry2) {
             continue;
           }
-          const parsed = entry.match(/^(.+):(\d+)$/);
+          const parsed = entry2.match(/^(.+):(\d+)$/);
           noProxyEntries.push({
-            hostname: (parsed ? parsed[1] : entry).toLowerCase(),
+            hostname: (parsed ? parsed[1] : entry2).toLowerCase(),
             port: parsed ? Number.parseInt(parsed[2], 10) : 0
           });
         }
@@ -11242,11 +11242,11 @@ var require_pluralizer = __commonJS({
         this.singular = singular;
         this.plural = plural3;
       }
-      pluralize(count) {
-        const one = count === 1;
+      pluralize(count2) {
+        const one = count2 === 1;
         const keys = one ? singulars : plurals;
         const noun = one ? this.singular : this.plural;
-        return { ...keys, count, noun };
+        return { ...keys, count: count2, noun };
       }
     };
   }
@@ -18665,15 +18665,15 @@ ${value}`;
           pos = 0;
         }
       }
-      discardLeadingBytes(count) {
-        while (count > 0 && this.lineChunkIndex < this.chunks.length) {
+      discardLeadingBytes(count2) {
+        while (count2 > 0 && this.lineChunkIndex < this.chunks.length) {
           const chunk = this.chunks[this.lineChunkIndex];
           const remaining = chunk.length - this.linePos;
-          if (count < remaining) {
-            this.linePos += count;
-            count = 0;
+          if (count2 < remaining) {
+            this.linePos += count2;
+            count2 = 0;
           } else {
-            count -= remaining;
+            count2 -= remaining;
             this.lineChunkIndex++;
             this.linePos = 0;
           }
@@ -19689,11 +19689,11 @@ var require_clean = __commonJS({
   "node_modules/semver/functions/clean.js"(exports2, module) {
     "use strict";
     var parse2 = require_parse2();
-    var clean2 = (version3, options) => {
+    var clean3 = (version3, options) => {
       const s = parse2(version3.trim().replace(/^[=v]+/, ""), options);
       return s ? s.version : null;
     };
-    module.exports = clean2;
+    module.exports = clean3;
   }
 });
 
@@ -21281,7 +21281,7 @@ var require_semver2 = __commonJS({
     var identifiers = require_identifiers();
     var parse2 = require_parse2();
     var valid = require_valid();
-    var clean2 = require_clean();
+    var clean3 = require_clean();
     var inc = require_inc();
     var diff = require_diff();
     var major = require_major();
@@ -21320,7 +21320,7 @@ var require_semver2 = __commonJS({
     module.exports = {
       parse: parse2,
       valid,
-      clean: clean2,
+      clean: clean3,
       inc,
       diff,
       major,
@@ -29365,17 +29365,17 @@ function parseCommaParts(str, budget) {
       pushAll(parts, tail);
       return parts;
     }
-    const { pre, body: body2, post } = m;
+    const { pre, body: body2, post: post2 } = m;
     const p = pre.split(",");
     p[0] = carry + p[0];
     p[p.length - 1] += "{" + body2 + "}";
-    if (!post.length) {
+    if (!post2.length) {
       pushAll(parts, p);
       return parts;
     }
     carry = p.pop();
     pushAll(parts, p);
-    str = post;
+    str = post2;
   }
 }
 function bound(value, fallback) {
@@ -32187,8 +32187,8 @@ function normalizeValue(value) {
   return String(value).trim().replace(/[\r\n]/g, "");
 }
 function* headerIterator(map) {
-  for (const entry of map.values()) {
-    yield [entry.name, entry.value];
+  for (const entry2 of map.values()) {
+    yield [entry2.name, entry2.value];
   }
 }
 var HttpHeadersImpl = class {
@@ -32238,12 +32238,12 @@ var HttpHeadersImpl = class {
   toJSON(options = {}) {
     const result = {};
     if (options.preserveCase) {
-      for (const entry of this._headersMap.values()) {
-        result[entry.name] = entry.value;
+      for (const entry2 of this._headersMap.values()) {
+        result[entry2.name] = entry2.value;
       }
     } else {
-      for (const [normalizedName, entry] of this._headersMap) {
-        result[normalizedName] = entry.value;
+      for (const [normalizedName, entry2] of this._headersMap) {
+        result[normalizedName] = entry2.value;
       }
     }
     return result;
@@ -32760,7 +32760,7 @@ function removeContinueToken(value) {
     return remaining.map((token) => token.trim()).filter(Boolean).join(", ") || void 0;
   }
   if (Array.isArray(value)) {
-    const remaining = value.map(removeContinueToken).filter((entry) => entry !== void 0);
+    const remaining = value.map(removeContinueToken).filter((entry2) => entry2 !== void 0);
     return remaining.length > 0 ? remaining : void 0;
   }
   return value;
@@ -32797,11 +32797,11 @@ function stripRequestBodyHeaders(request, removeFraming) {
       headers: Array.isArray(headers[0]) ? updatedPairs : updatedPairs.flat()
     };
   } else if (headers && typeof headers === "object" && isIterable(headers)) {
-    const pairs = Array.from(headers, (entry) => {
-      if (!Array.isArray(entry) || entry.length !== 2) {
+    const pairs = Array.from(headers, (entry2) => {
+      if (!Array.isArray(entry2) || entry2.length !== 2) {
         throw new TypeError("Header entry must be a name/value pair");
       }
-      return entry;
+      return entry2;
     });
     request.requestOverrides = { ...overrides, headers: stripHeaderPairs(pairs) };
   } else if (headers && typeof headers === "object") {
@@ -32834,9 +32834,9 @@ function getHeaderValues(headers, name) {
       return value2 === void 0 || value2 === null ? [] : [value2];
     }
     let value;
-    for (const [key, entry] of Object.entries(headers)) {
+    for (const [key, entry2] of Object.entries(headers)) {
       if (key.toLowerCase() === name) {
-        value = entry;
+        value = entry2;
       }
     }
     return value === void 0 ? [] : Array.isArray(value) ? value : [value];
@@ -37657,9 +37657,9 @@ function validateAmpersand(xmlData, i) {
     i++;
     return validateNumberAmpersand(xmlData, i);
   }
-  let count = 0;
-  for (; i < xmlData.length; i++, count++) {
-    if (xmlData[i].match(/\w/) && count < 20)
+  let count2 = 0;
+  for (; i < xmlData.length; i++, count2++) {
+    if (xmlData[i].match(/\w/) && count2 < 20)
       continue;
     if (xmlData[i] === ";")
       break;
@@ -39910,7 +39910,7 @@ var Matcher = class {
     return {
       path: this.path.map((node) => ({ ...node })),
       siblingStacks: this.siblingStacks.map((level) => level ? { counts: new Map(level.counts), total: level.total } : level),
-      keptAttrs: this._keptAttrs.map((entry) => ({ ...entry }))
+      keptAttrs: this._keptAttrs.map((entry2) => ({ ...entry2 }))
     };
   }
   /**
@@ -39921,7 +39921,7 @@ var Matcher = class {
     this._pathStringCache = null;
     this.path = snapshot2.path.map((node) => ({ ...node }));
     this.siblingStacks = snapshot2.siblingStacks.map((level) => level ? { counts: new Map(level.counts), total: level.total } : level);
-    this._keptAttrs = (snapshot2.keptAttrs || []).map((entry) => ({ ...entry }));
+    this._keptAttrs = (snapshot2.keptAttrs || []).map((entry2) => ({ ...entry2 }));
   }
   /**
    * Return the read-only {@link MatcherView} for this matcher.
@@ -43134,7 +43134,7 @@ var NativeCRC64 = (() => {
       checkStackCookie();
       callRuntimeCallbacks(__ATINIT__);
     }
-    function postRun() {
+    function postRun2() {
       checkStackCookie();
       if (Module["postRun"]) {
         if (typeof Module["postRun"] == "function") Module["postRun"] = [Module["postRun"]];
@@ -44639,7 +44639,7 @@ var NativeCRC64 = (() => {
         readyPromiseResolve(Module);
         if (Module["onRuntimeInitialized"]) Module["onRuntimeInitialized"]();
         assert4(!Module["_main"], 'compiled without a main, but one is present. if you added it from JS, use Module["onRuntimeInitialized"]');
-        postRun();
+        postRun2();
       }
       if (Module["setStatus"]) {
         Module["setStatus"]("Running...");
@@ -62055,13 +62055,13 @@ var RetriableReadableStream = class extends Readable3 {
    * @param count - How much data in original data source to read
    * @param options -
    */
-  constructor(source, getter, offset, count, options = {}) {
+  constructor(source, getter, offset, count2, options = {}) {
     super({ highWaterMark: options.highWaterMark });
     this.getter = getter;
     this.source = source;
     this.start = offset;
     this.offset = offset;
-    this.end = offset + count - 1;
+    this.end = offset + count2 - 1;
     this.maxRetryRequests = options.maxRetryRequests && options.maxRetryRequests >= 0 ? options.maxRetryRequests : 0;
     this.onProgress = options.onProgress;
     this.options = options;
@@ -62580,9 +62580,9 @@ var BlobDownloadResponse = class {
    * @param count -
    * @param options -
    */
-  constructor(originalResponse2, getter, offset, count, options = {}) {
+  constructor(originalResponse2, getter, offset, count2, options = {}) {
     this.originalResponse = originalResponse2;
-    this.blobDownloadStream = new RetriableReadableStream(this.originalResponse.readableStreamBody, getter, offset, count, options);
+    this.blobDownloadStream = new RetriableReadableStream(this.originalResponse.readableStreamBody, getter, offset, count2, options);
   }
 };
 
@@ -62709,12 +62709,12 @@ var AvroParser = class _AvroParser {
   }
   static async readArray(stream2, readItemMethod, options = {}) {
     const items = [];
-    for (let count = await _AvroParser.readLong(stream2, options); count !== 0; count = await _AvroParser.readLong(stream2, options)) {
-      if (count < 0) {
+    for (let count2 = await _AvroParser.readLong(stream2, options); count2 !== 0; count2 = await _AvroParser.readLong(stream2, options)) {
+      if (count2 < 0) {
         await _AvroParser.readLong(stream2, options);
-        count = -count;
+        count2 = -count2;
       }
-      while (count--) {
+      while (count2--) {
         const item = await readItemMethod(stream2, options);
         items.push(item);
       }
@@ -64178,11 +64178,11 @@ import fs5 from "node:fs";
 import util3 from "node:util";
 async function streamToBuffer(stream2, buffer3, offset, end, encoding) {
   let pos = 0;
-  const count = end - offset;
+  const count2 = end - offset;
   return new Promise((resolve4, reject) => {
     const timeout = setTimeout(() => reject(new Error(`The operation cannot be completed in timeout.`)), REQUEST_TIMEOUT);
     stream2.on("readable", () => {
-      if (pos >= count) {
+      if (pos >= count2) {
         clearTimeout(timeout);
         resolve4();
         return;
@@ -64194,14 +64194,14 @@ async function streamToBuffer(stream2, buffer3, offset, end, encoding) {
       if (typeof chunk === "string") {
         chunk = Buffer.from(chunk, encoding);
       }
-      const chunkLength = pos + chunk.length > count ? count - pos : chunk.length;
+      const chunkLength = pos + chunk.length > count2 ? count2 - pos : chunk.length;
       buffer3.fill(chunk.slice(0, chunkLength), offset + pos, offset + pos + chunkLength);
       pos += chunkLength;
     });
     stream2.on("end", () => {
       clearTimeout(timeout);
-      if (pos < count) {
-        reject(new Error(`Stream drains before getting enough data needed. Data read: ${pos}, data need: ${count}`));
+      if (pos < count2) {
+        reject(new Error(`Stream drains before getting enough data needed. Data read: ${pos}, data need: ${count2}`));
       }
       resolve4();
     });
@@ -64418,7 +64418,7 @@ var BlobClient = class _BlobClient extends StorageClient2 {
    * }
    * ```
    */
-  async download(offset = 0, count, options = {}) {
+  async download(offset = 0, count2, options = {}) {
     options.conditions = options.conditions || {};
     options.conditions = options.conditions || {};
     ensureCpkIfSpecified(options.customerProvidedKey, this.isHttps);
@@ -64434,7 +64434,7 @@ var BlobClient = class _BlobClient extends StorageClient2 {
           onDownloadProgress: isNodeLike2 ? void 0 : options.onProgress
           // for Node.js, progress is reported by RetriableReadableStream
         },
-        range: offset === 0 && !count ? void 0 : rangeToString({ offset, count }),
+        range: offset === 0 && !count2 ? void 0 : rangeToString({ offset, count: count2 }),
         rangeGetContentMD5: options.rangeGetContentMD5,
         rangeGetContentCRC64: options.rangeGetContentCrc64,
         snapshot: options.snapshot,
@@ -64944,15 +64944,15 @@ var BlobClient = class _BlobClient extends StorageClient2 {
   async downloadToBuffer(param1, param2, param3, param4 = {}) {
     let buffer3;
     let offset = 0;
-    let count = 0;
+    let count2 = 0;
     let options = param4;
     if (param1 instanceof Buffer) {
       buffer3 = param1;
       offset = param2 || 0;
-      count = typeof param3 === "number" ? param3 : 0;
+      count2 = typeof param3 === "number" ? param3 : 0;
     } else {
       offset = typeof param1 === "number" ? param1 : 0;
-      count = typeof param2 === "number" ? param2 : 0;
+      count2 = typeof param2 === "number" ? param2 : 0;
       options = param3 || {};
     }
     let blockSize = options.blockSize ?? 0;
@@ -64965,38 +64965,38 @@ var BlobClient = class _BlobClient extends StorageClient2 {
     if (offset < 0) {
       throw new RangeError("offset option must be >= 0");
     }
-    if (count && count <= 0) {
+    if (count2 && count2 <= 0) {
       throw new RangeError("count option must be greater than 0");
     }
     if (!options.conditions) {
       options.conditions = {};
     }
     return tracingClient.withSpan("BlobClient-downloadToBuffer", options, async (updatedOptions) => {
-      if (!count) {
+      if (!count2) {
         const response = await this.getProperties({
           ...options,
           tracingOptions: updatedOptions.tracingOptions
         });
-        count = response.contentLength - offset;
-        if (count < 0) {
+        count2 = response.contentLength - offset;
+        if (count2 < 0) {
           throw new RangeError(`offset ${offset} shouldn't be larger than blob size ${response.contentLength}`);
         }
       }
       if (!buffer3) {
         try {
-          buffer3 = Buffer.alloc(count);
+          buffer3 = Buffer.alloc(count2);
         } catch (error2) {
-          throw new Error(`Unable to allocate the buffer of size: ${count}(in bytes). Please try passing your own buffer to the "downloadToBuffer" method or try using other methods like "download" or "downloadToFile".	 ${error2.message}`);
+          throw new Error(`Unable to allocate the buffer of size: ${count2}(in bytes). Please try passing your own buffer to the "downloadToBuffer" method or try using other methods like "download" or "downloadToFile".	 ${error2.message}`);
         }
       }
-      if (buffer3.length < count) {
-        throw new RangeError(`The buffer's size should be equal to or larger than the request count of bytes: ${count}`);
+      if (buffer3.length < count2) {
+        throw new RangeError(`The buffer's size should be equal to or larger than the request count of bytes: ${count2}`);
       }
       let transferProgress = 0;
       const batch = new Batch(options.concurrency);
-      for (let off = offset; off < offset + count; off = off + blockSize) {
+      for (let off = offset; off < offset + count2; off = off + blockSize) {
         batch.addOperation(async () => {
-          let chunkEnd = offset + count;
+          let chunkEnd = offset + count2;
           if (off + blockSize < chunkEnd) {
             chunkEnd = off + blockSize;
           }
@@ -65035,9 +65035,9 @@ var BlobClient = class _BlobClient extends StorageClient2 {
    *                                                 content is already read and written into a local file
    *                                                 at the specified path.
    */
-  async downloadToFile(filePath, offset = 0, count, options = {}) {
+  async downloadToFile(filePath, offset = 0, count2, options = {}) {
     return tracingClient.withSpan("BlobClient-downloadToFile", options, async (updatedOptions) => {
-      const response = await this.download(offset, count, {
+      const response = await this.download(offset, count2, {
         ...options,
         tracingOptions: updatedOptions.tracingOptions
       });
@@ -65505,14 +65505,14 @@ var AppendBlobClient = class _AppendBlobClient extends BlobClient {
    * @param count - Number of bytes to be appended as a block
    * @param options -
    */
-  async appendBlockFromURL(sourceURL, sourceOffset, count, options = {}) {
+  async appendBlockFromURL(sourceURL, sourceOffset, count2, options = {}) {
     options.conditions = options.conditions || {};
     options.sourceConditions = options.sourceConditions || {};
     ensureCpkIfSpecified(options.customerProvidedKey, this.isHttps);
     return tracingClient.withSpan("AppendBlobClient-appendBlockFromURL", options, async (updatedOptions) => {
       return assertResponse(await this.appendBlobContext.appendBlockFromUrl(sourceURL, 0, {
         abortSignal: options.abortSignal,
-        sourceRange: rangeToString({ offset: sourceOffset, count }),
+        sourceRange: rangeToString({ offset: sourceOffset, count: count2 }),
         sourceContentMD5: options.sourceContentMD5,
         sourceContentCrc64: options.sourceContentCrc64,
         leaseAccessConditions: options.conditions,
@@ -65844,7 +65844,7 @@ var BlockBlobClient = class _BlockBlobClient extends BlobClient {
    * @param options - Options to the Block Blob Stage Block From URL operation.
    * @returns Response data for the Block Blob Stage Block From URL operation.
    */
-  async stageBlockFromURL(blockId2, sourceURL, offset = 0, count, options = {}) {
+  async stageBlockFromURL(blockId2, sourceURL, offset = 0, count2, options = {}) {
     ensureCpkIfSpecified(options.customerProvidedKey, this.isHttps);
     return tracingClient.withSpan("BlockBlobClient-stageBlockFromURL", options, async (updatedOptions) => {
       return assertResponse(await this.blockBlobContext.stageBlockFromURL(blockId2, 0, sourceURL, {
@@ -65852,7 +65852,7 @@ var BlockBlobClient = class _BlockBlobClient extends BlobClient {
         leaseAccessConditions: options.conditions,
         sourceContentMD5: options.sourceContentMD5,
         sourceContentCrc64: options.sourceContentCrc64,
-        sourceRange: offset === 0 && !count ? void 0 : rangeToString({ offset, count }),
+        sourceRange: offset === 0 && !count2 ? void 0 : rangeToString({ offset, count: count2 }),
         cpkInfo: options.customerProvidedKey,
         encryptionScope: options.encryptionScope,
         copySourceAuthorization: httpAuthorizationToString(options.sourceAuthorization),
@@ -66081,10 +66081,10 @@ var BlockBlobClient = class _BlockBlobClient extends BlobClient {
   async uploadFile(filePath, options = {}) {
     return tracingClient.withSpan("BlockBlobClient-uploadFile", options, async (updatedOptions) => {
       const size2 = (await fsStat(filePath)).size;
-      return this.uploadSeekableInternal((offset, count) => {
+      return this.uploadSeekableInternal((offset, count2) => {
         return () => fsCreateReadStream(filePath, {
           autoClose: true,
-          end: count ? offset + count - 1 : Infinity,
+          end: count2 ? offset + count2 - 1 : Infinity,
           start: offset
         });
       }, size2, {
@@ -66291,11 +66291,11 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Upload Pages operation.
    * @returns Response data for the Page Blob Upload Pages operation.
    */
-  async uploadPages(body2, offset, count, options = {}) {
+  async uploadPages(body2, offset, count2, options = {}) {
     options.conditions = options.conditions || {};
     ensureCpkIfSpecified(options.customerProvidedKey, this.isHttps);
     return tracingClient.withSpan("PageBlobClient-uploadPages", options, async (updatedOptions) => {
-      return assertResponse(await this.pageBlobContext.uploadPages(count, body2, {
+      return assertResponse(await this.pageBlobContext.uploadPages(count2, body2, {
         abortSignal: options.abortSignal,
         leaseAccessConditions: options.conditions,
         modifiedAccessConditions: {
@@ -66305,7 +66305,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
         requestOptions: {
           onUploadProgress: options.onProgress
         },
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         sequenceNumberAccessConditions: options.conditions,
         transactionalContentMD5: options.transactionalContentMD5,
         transactionalContentCrc64: options.transactionalContentCrc64,
@@ -66326,12 +66326,12 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param count - Number of bytes to be uploaded from source page blob
    * @param options -
    */
-  async uploadPagesFromURL(sourceURL, sourceOffset, destOffset, count, options = {}) {
+  async uploadPagesFromURL(sourceURL, sourceOffset, destOffset, count2, options = {}) {
     options.conditions = options.conditions || {};
     options.sourceConditions = options.sourceConditions || {};
     ensureCpkIfSpecified(options.customerProvidedKey, this.isHttps);
     return tracingClient.withSpan("PageBlobClient-uploadPagesFromURL", options, async (updatedOptions) => {
-      return assertResponse(await this.pageBlobContext.uploadPagesFromURL(sourceURL, rangeToString({ offset: sourceOffset, count }), 0, rangeToString({ offset: destOffset, count }), {
+      return assertResponse(await this.pageBlobContext.uploadPagesFromURL(sourceURL, rangeToString({ offset: sourceOffset, count: count2 }), 0, rangeToString({ offset: destOffset, count: count2 }), {
         abortSignal: options.abortSignal,
         sourceContentMD5: options.sourceContentMD5,
         sourceContentCrc64: options.sourceContentCrc64,
@@ -66364,7 +66364,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Clear Pages operation.
    * @returns Response data for the Page Blob Clear Pages operation.
    */
-  async clearPages(offset = 0, count, options = {}) {
+  async clearPages(offset = 0, count2, options = {}) {
     options.conditions = options.conditions || {};
     return tracingClient.withSpan("PageBlobClient-clearPages", options, async (updatedOptions) => {
       return assertResponse(await this.pageBlobContext.clearPages(0, {
@@ -66374,7 +66374,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ...options.conditions,
           ifTags: options.conditions?.tagConditions
         },
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         sequenceNumberAccessConditions: options.conditions,
         cpkInfo: options.customerProvidedKey,
         encryptionScope: options.encryptionScope,
@@ -66391,7 +66391,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Ranges operation.
    * @returns Response data for the Page Blob Get Ranges operation.
    */
-  async getPageRanges(offset = 0, count, options = {}) {
+  async getPageRanges(offset = 0, count2, options = {}) {
     options.conditions = options.conditions || {};
     return tracingClient.withSpan("PageBlobClient-getPageRanges", options, async (updatedOptions) => {
       const response = assertResponse(await this.pageBlobContext.getPageRanges({
@@ -66401,7 +66401,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ...options.conditions,
           ifTags: options.conditions?.tagConditions
         },
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         tracingOptions: updatedOptions.tracingOptions
       }));
       return rangeResponseFromModel(response);
@@ -66419,7 +66419,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param marker - A string value that identifies the portion of the list to be returned with the next list operation.
    * @param options - Options to PageBlob Get Page Ranges Segment operation.
    */
-  async listPageRangesSegment(offset = 0, count, marker2, options = {}) {
+  async listPageRangesSegment(offset = 0, count2, marker2, options = {}) {
     return tracingClient.withSpan("PageBlobClient-getPageRangesSegment", options, async (updatedOptions) => {
       return assertResponse(await this.pageBlobContext.getPageRanges({
         abortSignal: options.abortSignal,
@@ -66428,7 +66428,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ...options.conditions,
           ifTags: options.conditions?.tagConditions
         },
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         marker: marker2,
         maxPageSize: options.maxPageSize,
         tracingOptions: updatedOptions.tracingOptions
@@ -66449,11 +66449,11 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    *                          items. The marker value is opaque to the client.
    * @param options - Options to List Page Ranges operation.
    */
-  async *listPageRangeItemSegments(offset = 0, count, marker2, options = {}) {
+  async *listPageRangeItemSegments(offset = 0, count2, marker2, options = {}) {
     let getPageRangeItemSegmentsResponse;
     if (!!marker2 || marker2 === void 0) {
       do {
-        getPageRangeItemSegmentsResponse = await this.listPageRangesSegment(offset, count, marker2, options);
+        getPageRangeItemSegmentsResponse = await this.listPageRangesSegment(offset, count2, marker2, options);
         marker2 = getPageRangeItemSegmentsResponse.continuationToken;
         yield await getPageRangeItemSegmentsResponse;
       } while (marker2);
@@ -66466,9 +66466,9 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param count - Number of bytes to get.
    * @param options - Options to List Page Ranges operation.
    */
-  async *listPageRangeItems(offset = 0, count, options = {}) {
+  async *listPageRangeItems(offset = 0, count2, options = {}) {
     let marker2;
-    for await (const getPageRangesSegment of this.listPageRangeItemSegments(offset, count, marker2, options)) {
+    for await (const getPageRangesSegment of this.listPageRangeItemSegments(offset, count2, marker2, options)) {
       yield* ExtractPageRangeInfoItems(getPageRangesSegment);
     }
   }
@@ -66544,9 +66544,9 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Ranges operation.
    * @returns An asyncIterableIterator that supports paging.
    */
-  listPageRanges(offset = 0, count, options = {}) {
+  listPageRanges(offset = 0, count2, options = {}) {
     options.conditions = options.conditions || {};
-    const iter = this.listPageRangeItems(offset, count, options);
+    const iter = this.listPageRangeItems(offset, count2, options);
     return {
       /**
        * The next method, part of the iteration protocol
@@ -66564,7 +66564,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
        * Return an AsyncIterableIterator that works a page at a time
        */
       byPage: (settings = {}) => {
-        return this.listPageRangeItemSegments(offset, count, settings.continuationToken, {
+        return this.listPageRangeItemSegments(offset, count2, settings.continuationToken, {
           maxPageSize: settings.maxPageSize,
           ...options
         });
@@ -66581,7 +66581,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    * @returns Response data for the Page Blob Get Page Range Diff operation.
    */
-  async getPageRangesDiff(offset, count, prevSnapshot, options = {}) {
+  async getPageRangesDiff(offset, count2, prevSnapshot, options = {}) {
     options.conditions = options.conditions || {};
     return tracingClient.withSpan("PageBlobClient-getPageRangesDiff", options, async (updatedOptions) => {
       const result = assertResponse(await this.pageBlobContext.getPageRangesDiff({
@@ -66592,7 +66592,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ifTags: options.conditions?.tagConditions
         },
         prevsnapshot: prevSnapshot,
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         tracingOptions: updatedOptions.tracingOptions
       }));
       return rangeResponseFromModel(result);
@@ -66612,7 +66612,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param marker - A string value that identifies the portion of the get to be returned with the next get operation.
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
-  async listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker2, options = {}) {
+  async listPageRangesDiffSegment(offset, count2, prevSnapshotOrUrl, marker2, options = {}) {
     return tracingClient.withSpan("PageBlobClient-getPageRangesDiffSegment", options, async (updatedOptions) => {
       return assertResponse(await this.pageBlobContext.getPageRangesDiff({
         abortSignal: options?.abortSignal,
@@ -66624,7 +66624,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
         prevsnapshot: prevSnapshotOrUrl,
         range: rangeToString({
           offset,
-          count
+          count: count2
         }),
         marker: marker2,
         maxPageSize: options?.maxPageSize,
@@ -66648,11 +66648,11 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    *                          items. The marker value is opaque to the client.
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
-  async *listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker2, options) {
+  async *listPageRangeDiffItemSegments(offset, count2, prevSnapshotOrUrl, marker2, options) {
     let getPageRangeItemSegmentsResponse;
     if (!!marker2 || marker2 === void 0) {
       do {
-        getPageRangeItemSegmentsResponse = await this.listPageRangesDiffSegment(offset, count, prevSnapshotOrUrl, marker2, options);
+        getPageRangeItemSegmentsResponse = await this.listPageRangesDiffSegment(offset, count2, prevSnapshotOrUrl, marker2, options);
         marker2 = getPageRangeItemSegmentsResponse.continuationToken;
         yield await getPageRangeItemSegmentsResponse;
       } while (marker2);
@@ -66666,9 +66666,9 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param prevSnapshotOrUrl - Timestamp of snapshot to retrieve the difference or URL of snapshot to retrieve the difference.
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    */
-  async *listPageRangeDiffItems(offset, count, prevSnapshotOrUrl, options) {
+  async *listPageRangeDiffItems(offset, count2, prevSnapshotOrUrl, options) {
     let marker2;
-    for await (const getPageRangesSegment of this.listPageRangeDiffItemSegments(offset, count, prevSnapshotOrUrl, marker2, options)) {
+    for await (const getPageRangesSegment of this.listPageRangeDiffItemSegments(offset, count2, prevSnapshotOrUrl, marker2, options)) {
       yield* ExtractPageRangeInfoItems(getPageRangesSegment);
     }
   }
@@ -66754,9 +66754,9 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Ranges operation.
    * @returns An asyncIterableIterator that supports paging.
    */
-  listPageRangesDiff(offset, count, prevSnapshot, options = {}) {
+  listPageRangesDiff(offset, count2, prevSnapshot, options = {}) {
     options.conditions = options.conditions || {};
-    const iter = this.listPageRangeDiffItems(offset, count, prevSnapshot, {
+    const iter = this.listPageRangeDiffItems(offset, count2, prevSnapshot, {
       ...options
     });
     return {
@@ -66776,7 +66776,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
        * Return an AsyncIterableIterator that works a page at a time
        */
       byPage: (settings = {}) => {
-        return this.listPageRangeDiffItemSegments(offset, count, prevSnapshot, settings.continuationToken, {
+        return this.listPageRangeDiffItemSegments(offset, count2, prevSnapshot, settings.continuationToken, {
           maxPageSize: settings.maxPageSize,
           ...options
         });
@@ -66793,7 +66793,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
    * @param options - Options to the Page Blob Get Page Ranges Diff operation.
    * @returns Response data for the Page Blob Get Page Range Diff operation.
    */
-  async getPageRangesDiffForManagedDisks(offset, count, prevSnapshotUrl2, options = {}) {
+  async getPageRangesDiffForManagedDisks(offset, count2, prevSnapshotUrl2, options = {}) {
     options.conditions = options.conditions || {};
     return tracingClient.withSpan("PageBlobClient-GetPageRangesDiffForManagedDisks", options, async (updatedOptions) => {
       const response = assertResponse(await this.pageBlobContext.getPageRangesDiff({
@@ -66804,7 +66804,7 @@ var PageBlobClient = class _PageBlobClient extends BlobClient {
           ifTags: options.conditions?.tagConditions
         },
         prevSnapshotUrl: prevSnapshotUrl2,
-        range: rangeToString({ offset, count }),
+        range: rangeToString({ offset, count: count2 }),
         tracingOptions: updatedOptions.tracingOptions
       }));
       return rangeResponseFromModel(response);
@@ -67389,11 +67389,11 @@ function downloadCacheHttpClientConcurrent(archiveLocation, archivePath, options
       const downloads = [];
       const blockSize = 4 * 1024 * 1024;
       for (let offset = 0; offset < length; offset += blockSize) {
-        const count = Math.min(blockSize, length - offset);
+        const count2 = Math.min(blockSize, length - offset);
         downloads.push({
           offset,
           promiseGetter: () => __awaiter13(this, void 0, void 0, function* () {
-            return yield downloadSegmentRetry(httpClient, archiveLocation, offset, count);
+            return yield downloadSegmentRetry(httpClient, archiveLocation, offset, count2);
           })
         });
       }
@@ -67429,14 +67429,14 @@ function downloadCacheHttpClientConcurrent(archiveLocation, archivePath, options
     }
   });
 }
-function downloadSegmentRetry(httpClient, archiveLocation, offset, count) {
+function downloadSegmentRetry(httpClient, archiveLocation, offset, count2) {
   return __awaiter13(this, void 0, void 0, function* () {
     const retries = 5;
     let failures = 0;
     while (true) {
       try {
         const timeout = 3e4;
-        const result = yield promiseWithTimeout(timeout, downloadSegment(httpClient, archiveLocation, offset, count));
+        const result = yield promiseWithTimeout(timeout, downloadSegment(httpClient, archiveLocation, offset, count2));
         if (typeof result === "string") {
           throw new Error("downloadSegmentRetry failed due to timeout");
         }
@@ -67450,11 +67450,11 @@ function downloadSegmentRetry(httpClient, archiveLocation, offset, count) {
     }
   });
 }
-function downloadSegment(httpClient, archiveLocation, offset, count) {
+function downloadSegment(httpClient, archiveLocation, offset, count2) {
   return __awaiter13(this, void 0, void 0, function* () {
     const partRes = yield retryHttpClientResponse("downloadCachePart", () => __awaiter13(this, void 0, void 0, function* () {
       return yield httpClient.get(archiveLocation, {
-        Range: `bytes=${offset}-${offset + count - 1}`
+        Range: `bytes=${offset}-${offset + count2 - 1}`
       });
     }));
     if (!partRes.readBodyBuffer) {
@@ -67462,7 +67462,7 @@ function downloadSegment(httpClient, archiveLocation, offset, count) {
     }
     return {
       offset,
-      count,
+      count: count2,
       buffer: yield partRes.readBodyBuffer()
     };
   });
@@ -70525,13 +70525,13 @@ function findFlaky(runList, tests) {
     const failed = ran.filter((r) => status(r) === "failed");
     const passed = ran.filter((r) => status(r) === "passed" || status(r) === "flaky");
     const sameCommitFailed = /* @__PURE__ */ new Set();
-    let commit = null;
+    let commit2 = null;
     let unknownPair = false;
     for (const f of failed) {
       for (const p of passed) {
         if (f.commit && p.commit && f.commit === p.commit) {
           sameCommitFailed.add(f.id);
-          commit ??= f.commit;
+          commit2 ??= f.commit;
         } else if (!f.commit || !p.commit) unknownPair = true;
       }
     }
@@ -70548,7 +70548,7 @@ function findFlaky(runList, tests) {
     const smallSample = ran.length < THRESHOLDS.smallSampleRuns;
     const parts = [];
     if (labels.includes("retry")) parts.push(`passed on retry in ${retryRuns} of ${runs(ran.length)}`);
-    if (labels.includes("same-commit")) parts.push(`failed and passed on commit ${commit.slice(0, 7)}`);
+    if (labels.includes("same-commit")) parts.push(`failed and passed on commit ${commit2.slice(0, 7)}`);
     if (primary === "intermittent") {
       parts.push(
         `failed in ${failed.length} of ${runs(ran.length)} and passed in the others; flaky if the code under test did not change between them`
@@ -70572,7 +70572,7 @@ function findFlaky(runList, tests) {
       ranRuns: ran.length,
       rate,
       smallSample,
-      commit,
+      commit: commit2,
       strip,
       clusterIds,
       text
@@ -70674,18 +70674,18 @@ function shardGroups(loaded, mode2) {
   const inGroup = /* @__PURE__ */ new Set();
   const open2 = [];
   for (const l of sharded) {
-    const { shard, startedAt, commit } = l.report;
+    const { shard, startedAt, commit: commit2 } = l.report;
     const g = open2.find(
-      (o) => o.total === shard.total && !o.currents.has(shard.current) && startedAt - o.start <= THRESHOLDS.shardWindowMs && (o.commit === null || commit === null || o.commit === commit)
+      (o) => o.total === shard.total && !o.currents.has(shard.current) && startedAt - o.start <= THRESHOLDS.shardWindowMs && (o.commit === null || commit2 === null || o.commit === commit2)
     );
     if (g) {
       g.group.members.push(l);
       g.currents.add(shard.current);
-      g.commit ??= commit;
+      g.commit ??= commit2;
     } else {
       const group = { members: [l] };
       groups.push(group);
-      open2.push({ group, total: shard.total, currents: /* @__PURE__ */ new Set([shard.current]), start: startedAt, commit });
+      open2.push({ group, total: shard.total, currents: /* @__PURE__ */ new Set([shard.current]), start: startedAt, commit: commit2 });
     }
     inGroup.add(l);
   }
@@ -70793,7 +70793,7 @@ function buildRuns(loaded, mode2 = "auto") {
       if (members.length > 1) shardInfo = { present, total };
       if (present.length < total) notices.push(notice("shards-missing", `shard${present.length === 1 ? "" : "s"} ${present.join(", ")} of ${total}`));
     }
-    const count = (s) => tests.filter((t) => t.status === s).length;
+    const count2 = (s) => tests.filter((t) => t.status === s).length;
     const files = members.map((m) => m.file);
     drafts.push({
       dropIndex: Math.min(...members.map((m) => m.dropIndex)),
@@ -70811,10 +70811,10 @@ function buildRuns(loaded, mode2 = "auto") {
         shard: single,
         shards: shardInfo,
         tests: tests.length,
-        passed: count("passed"),
-        failed: count("failed"),
-        flaky: count("flaky"),
-        skipped: count("skipped"),
+        passed: count2("passed"),
+        failed: count2("failed"),
+        flaky: count2("flaky"),
+        skipped: count2("skipped"),
         durationMs,
         runErrors,
         didNotStart: tests.length === 0 && runErrors.length > 0,
@@ -71158,13 +71158,13 @@ function parseJunit(root) {
   const rel = makeRelativizer(paths);
   const tests = [];
   let startedAt = parseTime(root.attrs.get("timestamp"));
-  let commit = commitFromProperties(root);
+  let commit2 = commitFromProperties(root);
   let suiteSeconds = 0;
   let haveSuiteSeconds = false;
   for (const { suite, cases } of leaves) {
     const ts = parseTime(suite.attrs.get("timestamp"));
     if (ts !== null && (startedAt === null || ts < startedAt)) startedAt = ts;
-    commit ??= commitFromProperties(suite);
+    commit2 ??= commitFromProperties(suite);
     const st = asNumber(suite.attrs.get("time"));
     if (st !== null) {
       suiteSeconds += st;
@@ -71231,7 +71231,7 @@ function parseJunit(root) {
     format: "junit-xml",
     startedAt,
     durationMs: rootTime !== null ? Math.round(rootTime * 1e3) : haveSuiteSeconds ? Math.round(suiteSeconds * 1e3) : null,
-    commit,
+    commit: commit2,
     shard: null,
     tests,
     runErrors: [],
@@ -71814,11 +71814,11 @@ function historyEntry(result, meta = {}) {
 function runSize(run2) {
   return JSON.stringify(run2).length + 1;
 }
-function appendHistory(history, entry, options = {}) {
+function appendHistory(history, entry2, options = {}) {
   const maxRuns = Math.max(1, Math.min(options.maxRuns ?? HISTORY_MAX_RUNS, HISTORY_MAX_RUNS));
   const maxBytes = options.maxBytes ?? HISTORY_MAX_BYTES;
-  const kept = history.fingerprintVersion === FINGERPRINT_VERSION ? history.runs.filter((r) => r.id !== entry.id) : [];
-  let runs2 = [...kept, entry].slice(-maxRuns);
+  const kept = history.fingerprintVersion === FINGERPRINT_VERSION ? history.runs.filter((r) => r.id !== entry2.id) : [];
+  let runs2 = [...kept, entry2].slice(-maxRuns);
   const head = JSON.stringify({ ...history, runs: [] }).length;
   const sizes = runs2.map(runSize);
   let total = head + sizes.reduce((n, s) => n + s, 0);
@@ -71834,20 +71834,20 @@ function validRun(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const r = v;
   if (typeof r["id"] !== "string" || !RUN_ID.test(r["id"])) return null;
-  const commit = r["commit"];
-  if (commit !== null && (typeof commit !== "string" || !/^[0-9a-f]{7,64}$/.test(commit))) return null;
+  const commit2 = r["commit"];
+  if (commit2 !== null && (typeof commit2 !== "string" || !/^[0-9a-f]{7,64}$/.test(commit2))) return null;
   const at = r["at"];
   if (at !== null && (typeof at !== "string" || !ISO_TIME.test(at))) return null;
   const tests = r["tests"];
   if (!tests || typeof tests !== "object" || Array.isArray(tests)) return null;
-  const clean2 = {};
+  const clean3 = {};
   for (const [k, s] of Object.entries(tests)) {
     if (!TEST_KEY.test(k) || typeof s !== "string" || !STATUSES.has(s)) return null;
-    clean2[k] = s;
+    clean3[k] = s;
   }
   const groups = r["groups"];
   if (!Array.isArray(groups) || !groups.every((g) => typeof g === "string" && FINGERPRINT.test(g))) return null;
-  return { id: r["id"], commit, at, tests: clean2, groups: [...groups].sort() };
+  return { id: r["id"], commit: commit2, at, tests: clean3, groups: [...groups].sort() };
 }
 function parseHistory(text) {
   if (text.length > MAX_HISTORY_TEXT) return { history: null, problem: "too-large", droppedRuns: 0 };
@@ -71922,7 +71922,7 @@ function compareWithHistory(result, history, options = {}) {
       if (s === "P" || s === "F" || s === "R") ranRuns++;
     }
     let sameCommitFailed = 0;
-    let commit = null;
+    let commit2 = null;
     if (anyFailed) {
       const passedOn = /* @__PURE__ */ new Set();
       strip.forEach((s, i) => {
@@ -71933,7 +71933,7 @@ function compareWithHistory(result, history, options = {}) {
         const c = commits[i];
         if (s === "F" && c && passedOn.has(c)) {
           sameCommitFailed++;
-          commit ??= c;
+          commit2 ??= c;
         }
       });
     }
@@ -71942,7 +71942,7 @@ function compareWithHistory(result, history, options = {}) {
     if (retryRuns) labels.push("retry");
     if (sameCommitFailed) labels.push("same-commit");
     const flakyRuns = retryRuns + sameCommitFailed;
-    flaky.push({ key: t.key, name: t.name, file: t.file, labels, flakyRuns, ranRuns, rate: ranRuns ? flakyRuns / ranRuns : 0, commit, strip });
+    flaky.push({ key: t.key, name: t.name, file: t.file, labels, flakyRuns, ranRuns, rate: ranRuns ? flakyRuns / ranRuns : 0, commit: commit2, strip });
   }
   flaky.sort((a, b) => b.flakyRuns - a.flakyRuns || b.rate - a.rate || compareStrings(a.name, b.name) || compareStrings(a.key, b.key));
   return {
@@ -72228,8 +72228,8 @@ function renderComment(result, cmp, options, caps) {
   const suite = cleanSuite(options.suite);
   const branch = code(options.branch || "main", 100) || "`main`";
   const branchCell = cellCode(options.branch || "main", 100) || "`main`";
-  const runUrl = safeUrl(options.runUrl);
-  const inSummary = runUrl ? `in [the job summary](${runUrl})` : "in the job summary";
+  const runUrl2 = safeUrl(options.runUrl);
+  const inSummary = runUrl2 ? `in [the job summary](${runUrl2})` : "in the job summary";
   const latest = result.runs[result.runs.length - 1] ?? null;
   const tests = latest ? result.tests.filter((t) => t.runId === latest.id) : [];
   const failed = tests.filter((t) => t.status === "failed").length;
@@ -72349,6 +72349,121 @@ function renderComment(result, cmp, options, caps) {
   return out.join("\n");
 }
 
+// ../packages/core/src/ingest.ts
+var INGEST_LIMITS = {
+  /** Per-test entries the endpoint takes in one run. */
+  maxTests: 2e3,
+  /**
+   * The body's size in UTF-8 bytes before the tests are left out (the endpoint refuses over 256 KB). Measured on
+   * `JSON.stringify(body)`, compact: send exactly that text.
+   */
+  maxBodyBytes: 25e4,
+  nameChars: 300,
+  fileChars: 300,
+  suiteChars: 200,
+  maxRetries: 10,
+  runUrlChars: 500,
+  commitChars: 64,
+  /** The endpoint's largest count and duration. */
+  maxCount: 1e6,
+  maxDurationMs: 2147483647
+};
+var WORSE = { failed: 3, flaky: 2, passed: 1, skipped: 0 };
+function clean2(text, max) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const code2 = text.charCodeAt(i);
+    if (code2 < 32 || code2 === 127) out += " ";
+    else if (code2 >= 55296 && code2 <= 56319 && i + 1 < text.length && (text.charCodeAt(i + 1) & 64512) === 56320) {
+      out += text[i] + text[i + 1];
+      i++;
+    } else if (code2 >= 55296 && code2 <= 57343) out += "\uFFFD";
+    else out += text[i];
+  }
+  out = out.trim();
+  if (out.length > max) {
+    out = out.slice(0, max);
+    const last = out.charCodeAt(out.length - 1);
+    if (last >= 55296 && last <= 56319) out = out.slice(0, -1);
+    out = out.trim();
+  }
+  return out;
+}
+function wholeNumber(n, max) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(0, Math.round(n)));
+}
+function count(n) {
+  return wholeNumber(n, INGEST_LIMITS.maxCount) ?? 0;
+}
+function runUrl(value) {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (!v || v.length > INGEST_LIMITS.runUrlChars || !/^https:\/\/[^\s]+$/i.test(v)) return null;
+  try {
+    return new URL(v).protocol === "https:" ? v : null;
+  } catch {
+    return null;
+  }
+}
+function commit(meta, reports) {
+  const c = commitFrom(meta) ?? reports;
+  return c && c.length <= INGEST_LIMITS.commitChars && /^[A-Za-z0-9._/-]+$/.test(c) ? c : null;
+}
+function utf8Bytes(text) {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 128) n += 1;
+    else if (c < 2048) n += 2;
+    else if (c >= 55296 && c <= 56319 && i + 1 < text.length && (text.charCodeAt(i + 1) & 64512) === 56320) {
+      n += 4;
+      i++;
+    } else n += 3;
+  }
+  return n;
+}
+function entry(t) {
+  return {
+    name: clean2(t.name, INGEST_LIMITS.nameChars) || "(unnamed test)",
+    file: clean2(t.file, INGEST_LIMITS.fileChars) || null,
+    status: t.status,
+    retries: wholeNumber(t.retries, INGEST_LIMITS.maxRetries) ?? 0,
+    duration_ms: wholeNumber(t.durationMs, INGEST_LIMITS.maxDurationMs)
+  };
+}
+function ingestBody(result, meta = {}) {
+  const run2 = result.runs[result.runs.length - 1] ?? null;
+  const own = run2 ? result.tests.filter((t) => t.runId === run2.id) : [];
+  const byKey = /* @__PURE__ */ new Map();
+  let merged = 0;
+  for (const t of own) {
+    const e = entry(t);
+    const key = `${e.file ?? ""}\0${e.name}`;
+    const before = byKey.get(key);
+    if (!before) byKey.set(key, e);
+    else {
+      merged++;
+      if (WORSE[e.status] > WORSE[before.status] || WORSE[e.status] === WORSE[before.status] && e.retries > before.retries) byKey.set(key, e);
+    }
+  }
+  const tests = [...byKey.values()];
+  const body2 = {
+    suite: clean2(meta.suite ?? "", INGEST_LIMITS.suiteChars) || "tests",
+    passed: count(run2?.passed ?? 0),
+    failed: count(run2?.failed ?? 0),
+    flaky: count(run2?.flaky ?? 0),
+    duration_ms: wholeNumber(run2?.durationMs, INGEST_LIMITS.maxDurationMs),
+    commit_sha: commit(meta.commit, run2?.commit ?? null),
+    run_url: runUrl(meta.runUrl)
+  };
+  let testsLeftOut = null;
+  if (tests.length > INGEST_LIMITS.maxTests) testsLeftOut = "too-many-tests";
+  else if (utf8Bytes(JSON.stringify({ ...body2, tests })) > INGEST_LIMITS.maxBodyBytes) testsLeftOut = "too-large";
+  else body2.tests = tests;
+  return { body: body2, runId: run2?.id ?? null, otherRuns: Math.max(0, result.runs.length - 1), merged, testsLeftOut };
+}
+
 // ../packages/core/src/index.ts
 var ENGINE_VERSION = "1.3.0";
 function stripBom(text) {
@@ -72405,8 +72520,8 @@ async function analyze(files, options = {}, onProgress) {
   }
   onProgress?.({ phase: "analyze", done: files.length, total: files.length });
   const built = buildRuns(loaded, options.runs === "single" ? "single" : "auto");
-  const commit = options.commit ? commitFrom(options.commit) : null;
-  const runs2 = commit ? built.runs.map((r) => ({ ...r, commit })) : built.runs;
+  const commit2 = options.commit ? commitFrom(options.commit) : null;
+  const runs2 = commit2 ? built.runs.map((r) => ({ ...r, commit: commit2 })) : built.runs;
   const result = derive(runs2, built.tests, [...issues, ...built.issues], options);
   onProgress?.({ phase: "done", done: files.length, total: files.length });
   return result;
@@ -72611,6 +72726,132 @@ async function readInputs(found) {
   return { inputs, skipped };
 }
 
+// ../packages/cli/src/post.ts
+import { createHash as createHash2 } from "node:crypto";
+var TESTSTAFF_URL = "https://teststaff.com";
+var INGEST_PATH = "/api/ingest/test-runs";
+var TESTSTAFF_KEY = /^tsk_[a-z0-9]{8}_[A-Za-z0-9_-]{32,}$/;
+var TIMEOUT_MS = 3e4;
+var MAX_RETRY_WAIT_MS = 3e4;
+var DEFAULT_RETRY_WAIT_MS = 2e3;
+function teststaffBase(value) {
+  let url2;
+  try {
+    url2 = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  if (url2.username || url2.password) return null;
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url2.hostname);
+  if (url2.protocol !== "https:" && !(url2.protocol === "http:" && local)) return null;
+  return url2;
+}
+function idempotencyKey(runId, suite, body2) {
+  const digest = createHash2("sha256").update(`${suite}
+${JSON.stringify(body2)}`, "utf8").digest("hex").slice(0, 16);
+  const id = runId.replace(/[^\x21-\x7e]/g, "").slice(0, 150);
+  return `${id ? `${id}-` : ""}${digest}`;
+}
+function fieldNames(body2) {
+  const fields = body2 && typeof body2 === "object" ? body2.fields : null;
+  if (!fields || typeof fields !== "object") return "";
+  const names = Object.keys(fields).map((k) => k.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40)).filter(Boolean).slice(0, 5);
+  return names.length ? ` (${names.join(", ")})` : "";
+}
+function retryWait(response) {
+  const header = response.headers.get("retry-after");
+  if (header === null) return DEFAULT_RETRY_WAIT_MS;
+  const text = header.trim();
+  if (/^-?\d+(\.\d+)?$/.test(text)) {
+    const seconds = Number(text);
+    if (seconds < 0) return DEFAULT_RETRY_WAIT_MS;
+    return seconds * 1e3 <= MAX_RETRY_WAIT_MS ? seconds * 1e3 : null;
+  }
+  const at = Date.parse(text);
+  if (Number.isNaN(at)) return DEFAULT_RETRY_WAIT_MS;
+  const ms = Math.max(0, at - Date.now());
+  return ms <= MAX_RETRY_WAIT_MS ? ms : null;
+}
+async function postRun(req) {
+  try {
+    return await post(req);
+  } catch {
+    try {
+      req.warn("The post to TestStaff stopped on an unexpected error. The run was not sent to TestStaff; the exit code is unchanged.");
+    } catch {
+    }
+    return { ok: false };
+  }
+}
+async function post(req) {
+  const fail = (message) => {
+    req.warn(`${message} The run was not sent to TestStaff; the exit code is unchanged.`);
+    return { ok: false };
+  };
+  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail("TESTSTAFF_API_KEY does not look like a TestStaff key (tsk_\u2026): check the secret.");
+  const payload = ingestBody(req.result, { suite: req.suite, commit: req.commit, runUrl: req.runUrl });
+  if (payload.otherRuns) req.warn(`${payload.otherRuns + 1} runs were read; TestStaff gets the latest one (--runs single reads all as one).`);
+  if (payload.merged) {
+    req.warn(`${payload.merged} ${payload.merged === 1 ? "test has" : "tests have"} the same name and file as another (two suites in one job?): sent once each, with the worse status.`);
+  }
+  if (payload.testsLeftOut) {
+    req.warn(
+      payload.testsLeftOut === "too-many-tests" ? "Over 2,000 tests in one run: TestStaff gets the counts only. Report each shard on its own to keep each test's result." : "The test results are over 250 KB: TestStaff gets the counts only. Report each shard on its own to keep each test's result."
+    );
+  }
+  const url2 = new URL(INGEST_PATH, req.base).toString();
+  const text = JSON.stringify(payload.body);
+  const headers = {
+    authorization: `Bearer ${req.key}`,
+    "content-type": "application/json",
+    "idempotency-key": idempotencyKey(req.runId, req.suite, payload.body),
+    "user-agent": "ci-failure-triage"
+  };
+  const doFetch = req.fetch ?? ((u, init) => fetch(u, init));
+  const sleep2 = req.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms)));
+  const host = req.base.host;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response;
+    try {
+      response = await doFetch(url2, { method: "POST", headers, body: text, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      if (attempt === 1) {
+        await sleep2(DEFAULT_RETRY_WAIT_MS);
+        continue;
+      }
+      return fail(`TestStaff (${host}) could not be reached.`);
+    }
+    const status = response.status;
+    if (status >= 200 && status < 300) {
+      await response.body?.cancel().catch(() => void 0);
+      req.info(status === 200 ? `TestStaff already had this run (${host}).` : `Sent the run to TestStaff (${host}).`);
+      return { ok: true, duplicate: status === 200 };
+    }
+    if ((status >= 500 || status === 429) && attempt === 1) {
+      const wait = retryWait(response);
+      await response.body?.cancel().catch(() => void 0);
+      if (wait !== null) {
+        await sleep2(wait);
+        continue;
+      }
+      return fail(status === 429 ? "TestStaff is limiting this key's requests (429): try a later run." : `TestStaff answered ${status}.`);
+    }
+    let answer = null;
+    try {
+      answer = status === 400 ? await response.json() : (await response.body?.cancel(), null);
+    } catch {
+      answer = null;
+    }
+    if (status === 401) return fail("The TestStaff key was refused: check the repository secret.");
+    if (status === 400) return fail(`TestStaff refused the run's data (400)${fieldNames(answer)}.`);
+    if (status === 413) return fail("The run is too large for TestStaff (413).");
+    if (status === 429) return fail("TestStaff is limiting this key's requests (429): try a later run.");
+    if (status >= 300 && status < 400) return fail(`TestStaff (${host}) answered with a redirect (${status}): set the TestStaff URL to the final address.`);
+    return fail(`TestStaff answered ${status}.`);
+  }
+  return fail(`TestStaff (${host}) could not be reached.`);
+}
+
 // ../packages/cli/src/text.ts
 var CATEGORY_SHORT = {
   timeout: "Timeout",
@@ -72743,7 +72984,7 @@ var GitHubError = class extends Error {
 var ACTIONS_BOT = "github-actions[bot]";
 var PER_PAGE = 100;
 var MAX_PAGES = 100;
-var TIMEOUT_MS = 3e4;
+var TIMEOUT_MS2 = 3e4;
 var GitHub = class {
   constructor(o) {
     this.o = o;
@@ -72760,7 +73001,7 @@ var GitHub = class {
         ...body2 === void 0 ? {} : { "Content-Type": "application/json" }
       },
       ...body2 === void 0 ? {} : { body: JSON.stringify(body2) },
-      signal: AbortSignal.timeout(TIMEOUT_MS)
+      signal: AbortSignal.timeout(TIMEOUT_MS2)
     });
     if (!res.ok) {
       await res.body?.cancel();
@@ -72843,6 +73084,8 @@ function readActionInputs(get) {
   const runsText = get("history-runs").trim() || "20";
   const historyRuns = /^\d+$/.test(runsText) ? Number(runsText) : NaN;
   if (!(historyRuns >= 5 && historyRuns <= 50)) throw new InputError('The input "history-runs" must be a whole number from 5 to 50.');
+  const teststaffUrl = teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL);
+  if (!teststaffUrl) throw new InputError('The input "teststaff-url" must be an https address.');
   return {
     reports,
     suite: cleanSuite(get("suite").trim() || "tests"),
@@ -72851,12 +73094,14 @@ function readActionInputs(get) {
     historyRuns,
     saveHistory: oneOf("save-history", get("save-history"), ["auto", "true", "false"], "auto"),
     attribution: bool("attribution", get("attribution"), true),
-    failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"], "never")
+    failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"], "never"),
+    teststaffKey: get("teststaff-api-key").trim(),
+    teststaffUrl
   };
 }
 
 // src/main.ts
-var ACTION_VERSION = "1.0.1";
+var ACTION_VERSION = "1.1.0";
 var HISTORY_DIR = ".ci-failure-triage";
 var SUMMARY_MAX_BYTES = 1e6;
 var SUMMARY_TOP_CHARS = 3e5;
@@ -72888,7 +73133,7 @@ function failedInLatest(result) {
   return latest ? result.tests.filter((t) => t.runId === latest.id && t.status === "failed").length : 0;
 }
 async function run(d) {
-  const report = { comment: null, historySaved: false };
+  const report = { comment: null, historySaved: false, posted: null };
   let inputs;
   try {
     inputs = readActionInputs(d.getInput);
@@ -72905,7 +73150,7 @@ async function run(d) {
   const defaultBranch = typeof event.repository?.default_branch === "string" && event.repository.default_branch ? event.repository.default_branch : null;
   const suite = inputs.suite;
   d.info(`CI Failure Triage ${ACTION_VERSION} (engine ${ENGINE_VERSION}) \xB7 suite ${suite}`);
-  const commit = ciCommit(env);
+  const commit2 = ciCommit(env);
   const runId = ciRunId(env);
   const historyRel = `${HISTORY_DIR}/history-${suite}.json`;
   const historyAbs = join8(workspace, historyRel);
@@ -72947,7 +73192,7 @@ async function run(d) {
     for (const t of truncated) d.warning(`${safe(t, 400)} holds more than ${MAX_FOUND_FILES} reports; the rest were not read.`);
     const { inputs: read, skipped } = await readInputs(files);
     for (const s of skipped) d.warning(`${safe(s.path, 400)} was skipped (${s.reason}).`);
-    const result = read.length ? await analyze(read, { runs: "single", ...commit ? { commit } : {} }) : null;
+    const result = read.length ? await analyze(read, { runs: "single", ...commit2 ? { commit: commit2 } : {} }) : null;
     for (const i of result?.issues ?? []) d.warning(`${safe(i.file, 400)}: ${i.message}`);
     if (!result || !result.runs.length) {
       const msg = "No test report could be read, so there is nothing to triage. Check the `reports` input and that the tests wrote their report.";
@@ -72960,14 +73205,31 @@ ${msg}
       if (inputs.failOn === "failures") d.setFailed("No test report was read (fail-on: failures).");
       return report;
     }
-    const cmp = compareWithHistory(result, history, { window: inputs.historyRuns, excludeId: runId, commit });
-    logReport(d, renderText(result, { suite, comparison: cmp }));
+    const cmp = compareWithHistory(result, history, { window: inputs.historyRuns, excludeId: runId, commit: commit2 });
     const branch = defaultBranch ?? "main";
     const kind = prNumber !== null ? "pull_request" : "push";
     const server = env["GITHUB_SERVER_URL"];
     const repo = env["GITHUB_REPOSITORY"];
-    const runUrl = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
-    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
+    const runUrl2 = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
+    if (inputs.teststaffKey !== "") {
+      const outcome = await postRun({
+        result,
+        suite,
+        commit: commit2,
+        runUrl: runUrl2,
+        runId: runId ?? result.runs[result.runs.length - 1].id,
+        key: inputs.teststaffKey,
+        base: inputs.teststaffUrl,
+        warn: (m) => d.warning(m),
+        info: (m) => d.info(m),
+        fetch: d.fetch,
+        ...d.sleep ? { sleep: d.sleep } : {}
+      });
+      report.posted = outcome.ok;
+    }
+    const portalPost = report.posted === true;
+    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost }));
+    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
     const full = exportMarkdown(result, { attribution: false, maxGroups: result.clusters.length });
     const tooLarge = "The full report is too large for the job summary: it is in the file the `report-json` output names.";
     let summary2 = `${top}
@@ -72980,7 +73242,7 @@ ${full}
 ${tooLarge}
 `;
     if (Buffer.byteLength(summary2) > SUMMARY_MAX_BYTES) {
-      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null });
+      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost });
       summary2 = `${small}
 ${tooLarge}
 `;
@@ -73002,7 +73264,7 @@ ${tooLarge}
         report.comment = "skipped";
       } else {
         const gh = new GitHub({ token: inputs.token, apiUrl: env["GITHUB_API_URL"] || "https://api.github.com", repository: repo ?? "", fetch: d.fetch });
-        const body2 = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: "pull_request", runUrl });
+        const body2 = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: "pull_request", runUrl: runUrl2, portalPost });
         try {
           report.comment = await upsertComment(gh, { issue: prNumber, marker: commentMarker(suite), body: body2, onlyIfWorthy: inputs.comment === "auto", worthy: worthy(result) });
           d.info(
@@ -73021,7 +73283,7 @@ ${tooLarge}
     else if (save && cacheOk && !d.cache.writable()) d.info("This job may not write to the Actions cache (ACTIONS_CACHE_MODE): the history is not saved.");
     else if (save && cacheOk) {
       try {
-        const next = appendHistory(history, historyEntry(result, { id: runId, commit, at: Date.now() }));
+        const next = appendHistory(history, historyEntry(result, { id: runId, commit: commit2, at: Date.now() }));
         await mkdir2(dirname5(historyAbs), { recursive: true });
         await writeFile2(historyAbs, serializeHistory(next), "utf8");
         const id = await d.cache.save([historyRel], key);

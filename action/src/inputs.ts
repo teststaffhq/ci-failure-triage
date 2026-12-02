@@ -1,5 +1,7 @@
 import { cleanSuite } from "@teststaff/ci-failure-triage-core";
 
+import { TESTSTAFF_URL, teststaffBase } from "../../packages/cli/src/post";
+
 /** The Action's inputs (action.yml), checked. A bad value is a setup error: the step fails and says which input. */
 
 export type CommentMode = "auto" | "always" | "never";
@@ -18,6 +20,10 @@ export interface ActionInputs {
   saveHistory: SaveHistory;
   attribution: boolean;
   failOn: FailOn;
+  /** The TestStaff portal key (a repository secret); "" leaves the portal post off. */
+  teststaffKey: string;
+  /** The TestStaff site: https (http on localhost only). */
+  teststaffUrl: URL;
 }
 
 export class InputError extends Error {}
@@ -47,6 +53,8 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
   const runsText = get("history-runs").trim() || "20";
   const historyRuns = /^\d+$/.test(runsText) ? Number(runsText) : NaN;
   if (!(historyRuns >= 5 && historyRuns <= 50)) throw new InputError('The input "history-runs" must be a whole number from 5 to 50.');
+  const teststaffUrl = teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL);
+  if (!teststaffUrl) throw new InputError('The input "teststaff-url" must be an https address.');
   return {
     reports,
     suite: cleanSuite(get("suite").trim() || "tests"),
@@ -56,5 +64,7 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
     saveHistory: oneOf("save-history", get("save-history"), ["auto", "true", "false"] as const, "auto"),
     attribution: bool("attribution", get("attribution"), true),
     failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"] as const, "never"),
+    teststaffKey: get("teststaff-api-key").trim(),
+    teststaffUrl,
   };
 }

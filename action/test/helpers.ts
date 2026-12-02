@@ -37,6 +37,9 @@ export class Repo {
   cacheRestoreFails = false;
   /** Who a comment created without a personal token is by (a GitHub App's token comments as `<app>[bot]`). */
   poster = "github-actions[bot]";
+  /** TestStaff's ingest endpoint at https://teststaff.test: what it received, and its next answers (201 by default). */
+  ingested: { headers: Headers; body: Record<string, unknown> }[] = [];
+  ingestAnswers: number[] = [];
 
   comment(issue: number, body: string, login = "github-actions[bot]"): Comment {
     const c = { id: this.nextId++, body, user: { login, type: login.endsWith("[bot]") ? "Bot" : "User" } };
@@ -50,6 +53,11 @@ export class Repo {
     this.calls.push({ method, url: input, auth: headers.get("authorization") });
     const url = new URL(input);
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    if (url.origin === "https://teststaff.test" && method === "POST" && url.pathname === "/api/ingest/test-runs") {
+      this.ingested.push({ headers, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      const status = this.ingestAnswers.shift() ?? 201;
+      return json(status, status < 300 ? { id: "run-1" } : { error: "x" });
+    }
     if (url.origin !== "https://api.github.com") return json(500, { message: "unexpected host" });
     if (method === "GET" && url.pathname === "/user") return this.tokenUser ? json(200, { login: this.tokenUser }) : json(403, { message: "Resource not accessible by integration" });
     let m = url.pathname.match(/^\/repos\/o\/r\/issues\/(\d+)\/comments$/);
@@ -146,7 +154,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     GITHUB_API_URL: "https://api.github.com",
     ...(j.cacheMode ? { ACTIONS_CACHE_MODE: j.cacheMode } : {}),
   };
-  const out: JobResult = { report: { comment: null, historySaved: false }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace };
+  const out: JobResult = { report: { comment: null, historySaved: false, posted: null }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace };
   const inputs: Record<string, string> = { "github-token": "ghs_test_token", ...j.inputs };
   const deps: Deps = {
     getInput: (name) => inputs[name] ?? "",
@@ -160,6 +168,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     },
     cache: cacheOf(repo, workspace, env),
     fetch: repo.fetch,
+    sleep: async () => undefined,
   };
   out.report = await run(deps);
   return out;

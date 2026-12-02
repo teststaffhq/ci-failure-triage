@@ -50,3 +50,45 @@ jobs:
           test "$GROUPS" -gt 0
           test -s "$REPORT"
           node -e 'const r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); if (r.tool !== "TestStaff CI Failure Triage") process.exit(1)'
+      # The portal post, end to end on the runner: a stand-in for TestStaff's ingest endpoint on 127.0.0.1 records what
+      # it receives (a synthetic key; http is allowed for this machine only).
+      - name: Start a stand-in TestStaff endpoint
+        run: |
+          node -e '
+            const fs = require("fs");
+            require("http").createServer((req, res) => {
+              let body = "";
+              req.on("data", (c) => (body += c));
+              req.on("end", () => {
+                fs.writeFileSync(process.env.RUNNER_TEMP + "/ingest.json", JSON.stringify({ url: req.url, auth: req.headers.authorization, key: req.headers["idempotency-key"], body: JSON.parse(body) }));
+                res.writeHead(201, { "content-type": "application/json" });
+                res.end("{\"id\":\"self-test\"}");
+              });
+            }).listen(8787, "127.0.0.1");
+          ' &
+          sleep 1
+      - name: Run the Action with the portal post
+        uses: ./
+        with:
+          suite: self-test-post
+          comment: never
+          save-history: "false"
+          teststaff-api-key: tsk_selftest_0000000000000000000000000000000000000000000
+          teststaff-url: http://127.0.0.1:8787
+          reports: |
+            fixtures/playwright/report-shard1.json
+            fixtures/playwright/report-shard2.json
+      - name: Check what the endpoint received
+        run: |
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/ingest.json", "utf8"));
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (r.url !== "/api/ingest/test-runs") fail("path");
+            if (r.auth !== "Bearer tsk_selftest_0000000000000000000000000000000000000000000") fail("key");
+            if (!/^[0-9]+-[0-9]+-[0-9a-f]{16}$/.test(r.key)) fail("idempotency key");
+            const b = r.body;
+            if (b.suite !== "self-test-post" || !(b.failed > 0) || !Array.isArray(b.tests) || !b.tests.length) fail("body");
+            if (!/^https:\/\/github\.com\/.+\/actions\/runs\/[0-9]+$/.test(b.run_url)) fail("run_url");
+            for (const t of b.tests) if (Object.keys(t).sort().join() !== "duration_ms,file,name,retries,status") fail("test fields");
+            console.log("The endpoint received " + b.tests.length + " tests, " + b.failed + " failed.");
+          '

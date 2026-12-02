@@ -23,6 +23,7 @@ import {
 
 import { ciCommit, ciRunId, type Env } from "../../packages/cli/src/ci-env";
 import { MAX_FOUND_FILES, readInputs, resolveInputs } from "../../packages/cli/src/inputs";
+import { postRun } from "../../packages/cli/src/post";
 import { renderText, safe } from "../../packages/cli/src/text";
 import { GitHub, GitHubError, upsertComment, type CommentOutcome, type Fetch } from "./github";
 import { InputError, readActionInputs, type ActionInputs } from "./inputs";
@@ -34,7 +35,7 @@ import { InputError, readActionInputs, type ActionInputs } from "./inputs";
  * through `Deps`, so the tests run it with a stubbed API and cache.
  */
 
-export const ACTION_VERSION = "1.0.1";
+export const ACTION_VERSION = "1.1.0";
 
 export interface Cache {
   /** False where the runner has no cache service (some GitHub Enterprise Server setups). */
@@ -58,12 +59,17 @@ export interface Deps {
   setFailed(message: string): void;
   writeSummary(markdown: string): Promise<void>;
   cache: Cache;
+  /** GitHub's API (the comment) and, with `teststaff-api-key`, TestStaff's ingest endpoint. */
   fetch: Fetch;
+  /** Tests only: the portal post's wait before its one retry. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface RunReport {
   comment: CommentOutcome | "skipped" | "failed" | null;
   historySaved: boolean;
+  /** The portal post: null when off (no `teststaff-api-key`). */
+  posted: boolean | null;
 }
 
 /** History files live here, relative to the workspace (the cache's path; the same on every runner). */
@@ -113,7 +119,7 @@ function failedInLatest(result: Result): number {
 }
 
 export async function run(d: Deps): Promise<RunReport> {
-  const report: RunReport = { comment: null, historySaved: false };
+  const report: RunReport = { comment: null, historySaved: false, posted: null };
   let inputs: ActionInputs;
   try {
     inputs = readActionInputs(d.getInput);
@@ -191,7 +197,6 @@ export async function run(d: Deps): Promise<RunReport> {
     }
 
     const cmp: HistoryComparison = compareWithHistory(result, history, { window: inputs.historyRuns, excludeId: runId, commit });
-    logReport(d, renderText(result, { suite, comparison: cmp }));
 
     const branch = defaultBranch ?? "main";
     const kind = prNumber !== null ? "pull_request" : "push";
@@ -199,14 +204,35 @@ export async function run(d: Deps): Promise<RunReport> {
     const repo = env["GITHUB_REPOSITORY"];
     const runUrl = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
 
+    // The portal post (only with teststaff-api-key), before the log, the summary and the comment, whose footers say
+    // whether the run was sent. A failure is a warning: never the step's result.
+    if (inputs.teststaffKey !== "") {
+      const outcome = await postRun({
+        result,
+        suite,
+        commit,
+        runUrl,
+        runId: runId ?? result.runs[result.runs.length - 1]!.id,
+        key: inputs.teststaffKey,
+        base: inputs.teststaffUrl,
+        warn: (m) => d.warning(m),
+        info: (m) => d.info(m),
+        fetch: d.fetch,
+        ...(d.sleep ? { sleep: d.sleep } : {}),
+      });
+      report.posted = outcome.ok;
+    }
+    const portalPost = report.posted === true;
+    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost }));
+
     // Job summary: the comparison with larger caps, then the full Markdown export.
-    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
+    const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
     const full = exportMarkdown(result, { attribution: false, maxGroups: result.clusters.length });
     const tooLarge = "The full report is too large for the job summary: it is in the file the `report-json` output names.";
     let summary = `${top}\n<details><summary>Full report</summary>\n\n${full}\n</details>\n`;
     if (Buffer.byteLength(summary) > SUMMARY_MAX_BYTES) summary = `${top}\n${tooLarge}\n`;
     if (Buffer.byteLength(summary) > SUMMARY_MAX_BYTES) {
-      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null });
+      const small = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost });
       summary = `${small}\n${tooLarge}\n`;
     }
     try {
@@ -230,7 +256,7 @@ export async function run(d: Deps): Promise<RunReport> {
         report.comment = "skipped";
       } else {
         const gh = new GitHub({ token: inputs.token, apiUrl: env["GITHUB_API_URL"] || "https://api.github.com", repository: repo ?? "", fetch: d.fetch });
-        const body = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: "pull_request", runUrl });
+        const body = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: "pull_request", runUrl, portalPost });
         try {
           report.comment = await upsertComment(gh, { issue: prNumber, marker: commentMarker(suite), body, onlyIfWorthy: inputs.comment === "auto", worthy: worthy(result) });
           d.info(
