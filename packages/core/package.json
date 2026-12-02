@@ -1,6 +1,6 @@
 {
   "name": "@teststaff/ci-failure-triage-core",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Groups CI test failures by cause and finds flaky tests with fixed rules. Reads Playwright JSON, JUnit XML, Mochawesome and CTRF reports. No network, no AI, zero dependencies.",
   "license": "Apache-2.0",
   "author": "TestStaff (Pixel Market LLC)",

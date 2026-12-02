@@ -1,5 +1,17 @@
 # Changelog: @teststaff/ci-failure-triage-core
 
+## 1.3.0 (2026-12-02)
+
+For the optional post to a TestStaff portal. Results and the exports are unchanged (the JSON differs only in
+`engine_version`).
+
+- `ingestBody(result, { suite, commit, runUrl })`: the body of TestStaff's ingest endpoint for the result's latest run
+  (counts, duration, commit, an https run link, and each test's name, file, status, retries and duration; never
+  messages, stacks or groups). Each entry is cleaned to the endpoint's rules (control characters to spaces, trimmed,
+  300 characters, retries 0–10, whole milliseconds); the same name and file twice is sent once with the worse status;
+  over 2,000 tests or 250 KB the counts go alone. It returns the body with what it merged or left out
+  (`IngestPayload`), and `INGEST_LIMITS`.
+
 ## 1.2.0 (2026-12-01)
 
 For the GitHub Action. Results and the existing exports are unchanged (the JSON differs only in `engine_version`).

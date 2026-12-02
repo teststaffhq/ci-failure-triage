@@ -72350,7 +72350,7 @@ function renderComment(result, cmp, options, caps) {
 }
 
 // ../packages/core/src/index.ts
-var ENGINE_VERSION = "1.2.0";
+var ENGINE_VERSION = "1.3.0";
 function stripBom(text) {
   return text.charCodeAt(0) === 65279 ? text.slice(1) : text;
 }

@@ -139,6 +139,9 @@ commit. `historyEntry(result, { id })` turns that run into a history entry with 
 letters, cause fingerprints, commit and time; no names, messages or paths), `appendHistory` and `serializeHistory`
 keep the last 50 runs in a small JSON file, and `compareWithHistory(result, history)` says which failure groups are
 new and which tests flaked (passed on a retry, or failed and passed on one commit) over the last runs.
+`ingestBody(result, { suite, commit, runUrl })` is the body the CLI and the Action send to a TestStaff portal when
+the customer turns that on: the run's counts, duration, commit and link, and each test's name, file, status, retries
+and duration, cleaned to the endpoint's rules. Never failure messages, stacks or groups.
 
 ## How it decides
 

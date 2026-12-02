@@ -58,6 +58,8 @@ describe("dist", () => {
       const h = source.appendHistory(source.emptyHistory("e2e"), entry);
       expect(built.compareWithHistory(b, h)).toEqual(source.compareWithHistory(a, h));
       expect(built.exportComment(b, built.compareWithHistory(b, h), { suite: "e2e" })).toBe(source.exportComment(a, source.compareWithHistory(a, h), { suite: "e2e" }));
+      const meta = { suite: "e2e", commit: "0123456789abcdef", runUrl: "https://ci.example/runs/1" };
+      expect(built.ingestBody(b, meta)).toEqual(source.ingestBody(a, meta));
     }
     expect(built.FINGERPRINT_VERSION).toBe(source.FINGERPRINT_VERSION);
   });

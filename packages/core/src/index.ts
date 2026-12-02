@@ -17,7 +17,7 @@ import { readZip } from "./zip";
  *   const result = await analyze([{ name, lastModified, data }], {}, onProgress);
  */
 
-export const ENGINE_VERSION = "1.2.0";
+export const ENGINE_VERSION = "1.3.0";
 
 export * from "./model";
 export { LIMITS, THRESHOLDS } from "./limits";
@@ -29,6 +29,8 @@ export { SUMMARY_KEYS, summaryParams } from "./summary";
 export { HINT_TEXT } from "./flaky";
 export { UNSUPPORTED_LOOKS_LIKE } from "./messages";
 export { FINGERPRINT_VERSION } from "./cluster";
+export { INGEST_LIMITS, ingestBody } from "./ingest";
+export type { IngestBody, IngestBodyTest, IngestMeta, IngestPayload } from "./ingest";
 export {
   HISTORY_SCHEMA,
   HISTORY_MAX_RUNS,
