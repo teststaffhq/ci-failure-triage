@@ -107322,7 +107322,11 @@ function hasSomethingToSummarize(result) {
 }
 function buildSummaryRequest(result, config, keySource, env) {
   try {
-    return { ok: true, request: summaryRequest(result, config, keySource, env) };
+    const request = summaryRequest(result, config, keySource, env);
+    if ((config.apiKey || config.provider === "anthropic") && plainHttpToRemote(request.url)) {
+      throw new Error(`The key would travel unencrypted to ${request.host} (http): use an https base URL.`);
+    }
+    return { ok: true, request };
   } catch (e) {
     return { ok: false, warning: e instanceof Error ? e.message : "The summary request could not be built." };
   }

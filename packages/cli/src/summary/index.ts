@@ -3,7 +3,7 @@ import { exportPrompt, type Result } from "@teststaff/ci-failure-triage-core";
 import { anthropicParams, callAnthropic, FALLBACK_BETA, type AnthropicLoader } from "./anthropic";
 import { codeBlock, codeSpan } from "./fence";
 import { callOpenAiCompatible, openAiBody, type Fetch } from "./openai";
-import { DEFAULT_ANTHROPIC_MODEL, PROVIDERS, SUMMARY_MAX_CHARS, type Provider, type SummaryConfig, type SummaryOutcome, type SummaryRequest } from "./types";
+import { DEFAULT_ANTHROPIC_MODEL, plainHttpToRemote, PROVIDERS, SUMMARY_MAX_CHARS, type Provider, type SummaryConfig, type SummaryOutcome, type SummaryRequest } from "./types";
 
 export * from "./types";
 
@@ -93,7 +93,12 @@ export function buildSummaryRequest(
   env: Record<string, string | undefined>,
 ): { ok: true; request: SummaryRequest } | { ok: false; warning: string } {
   try {
-    return { ok: true, request: summaryRequest(result, config, keySource, env) };
+    const request = summaryRequest(result, config, keySource, env);
+    // Refused here, before anything says it is sending (the providers check again before they send).
+    if ((config.apiKey || config.provider === "anthropic") && plainHttpToRemote(request.url)) {
+      throw new Error(`The key would travel unencrypted to ${request.host} (http): use an https base URL.`);
+    }
+    return { ok: true, request };
   } catch (e) {
     return { ok: false, warning: e instanceof Error ? e.message : "The summary request could not be built." };
   }

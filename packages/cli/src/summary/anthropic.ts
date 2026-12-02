@@ -7,8 +7,9 @@ import { plainHttpToRemote, SUMMARY_TIMEOUT_MS, type SummaryConfig, type Summary
  * The anthropic provider, through the official TypeScript SDK `@anthropic-ai/sdk`: an optional peer dependency of the
  * CLI, loaded only when this provider is chosen (everyone else installs nothing more), and bundled into the Action.
  * One try, 60 s. Checked 2026-12-02 (SDK 1.16.0): effort is `output_config.effort`; the refusal fallback is the beta
- * `server-side-fallback-2026-07-01` with `fallbacks: "default"` (on a model without fallbacks the request runs on the
- * model alone); a refusal is `stop_reason: "refusal"`.
+ * `server-side-fallback-2026-07-01` with `fallbacks: "default"` (the SDK's own documentation of that value: on a model
+ * that doesn't support fallbacks, the request runs on the requested model alone); a refusal is
+ * `stop_reason: "refusal"`.
  */
 
 export type AnthropicSdk = typeof AnthropicModule;

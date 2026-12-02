@@ -136,6 +136,26 @@ describe("the model summary in the Action", () => {
     expect(repo.on(7)[0]!.body).not.toContain("Summary by your model");
   });
 
+  it("with the portal post on too: each key goes only to its own host, and both are masked", async () => {
+    const tsk = `tsk_ab12cd34_${"s".repeat(43)}`;
+    const repo = new Repo();
+    const m = answering("Both on.");
+    repo.model = m.model; // the ingest endpoint is answered by the stub before this
+    const r = await job(repo, {
+      inputs: { ...openai, "summary-api-key": "sk-model", "teststaff-api-key": tsk, "teststaff-url": "https://teststaff.test" },
+      files: { "reports/r.json": ctrf(failing) },
+    });
+    expect(r.report.posted).toBe(true);
+    expect(r.report.summary).toBe("added");
+    expect(repo.ingested).toHaveLength(1);
+    expect(repo.ingested[0]!.headers.get("authorization")).toBe(`Bearer ${tsk}`);
+    expect(JSON.stringify(repo.ingested[0]!.body)).not.toContain("sk-model");
+    expect(new Headers(m.got[0]!.init.headers).get("authorization")).toBe("Bearer sk-model");
+    expect(String(m.got[0]!.init.body)).not.toContain(tsk);
+    expect(r.secrets).toEqual(expect.arrayContaining([tsk, "sk-model"]));
+    expect(r.infos).toContain("Fixed rules, no AI, for the groups. The run's counts and test results were sent to your TestStaff portal. The redacted prompt (patterns and counts) goes to models.example for your model's summary.");
+  });
+
   it("asks nothing for a clean run", async () => {
     const repo = new Repo();
     const m = answering("never");
@@ -158,7 +178,7 @@ describe("the model summary in the Action", () => {
     expect(commentBody((max) => "r".repeat(max), "").length).toBe(61_000);
   });
 
-  it("a large report with the longest summary is posted whole", async () => {
+  it("a real job with long names and the longest answers posts the summary whole", async () => {
     const tests: T[] = [];
     for (let i = 0; i < 40; i++) tests.push({ name: `t${i} ${"n".repeat(3000)}`, status: "failed", message: `E${i}Error: cause ${i} ${"m".repeat(1900)}`, file: `tests/f${i}.spec.ts` });
     for (let i = 0; i < 20; i++) tests.push({ name: `f${i} ${"q".repeat(5000)}`, status: "passed", flaky: true, message: `R${i}Error: retry ${i}` });
