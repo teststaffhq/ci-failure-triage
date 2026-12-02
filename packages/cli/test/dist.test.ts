@@ -65,8 +65,20 @@ describe("dist", () => {
 
   it("imports only the engine package and Node built-ins", () => {
     const text = readFileSync(CLI, "utf8");
-    const specifiers = [...text.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]!);
+    // esbuild writes a long import list over several lines: `[^;]*?` lets the match span them.
+    const specifiers = [...text.matchAll(/^import\b[^;]*? from "([^"]+)";$/gm)].map((m) => m[1]!);
     expect(specifiers.filter((s) => !s.startsWith("node:") && !s.startsWith("@teststaff/ci-failure-triage-core"))).toEqual([]);
+  });
+
+  it("leaves the engine as an import of its package, not a copy of its source", () => {
+    const text = readFileSync(CLI, "utf8");
+    // esbuild opens each bundled module with a comment naming its file; the engine's would be `// ../core/src/…`.
+    expect(text.match(/^\/\/ .*core\/src\/.*$/gm)).toBeNull();
+    // And none of the engine's own definitions under another comment (1.2.0's bundle had both of these).
+    expect(text).not.toMatch(/^(?:var|let|const) ENGINE_VERSION =|^(?:async )?function analyze\(/m);
+    const specifiers = [...text.matchAll(/^import\b[^;]*? from "([^"]+)";$/gm)].map((m) => m[1]!);
+    expect(specifiers).toContain("@teststaff/ci-failure-triage-core");
+    expect(specifiers).toContain("@teststaff/ci-failure-triage-core/limits");
   });
 
   it("prints the same Markdown and JSON as the engine's exports", async () => {

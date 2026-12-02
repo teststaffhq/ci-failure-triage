@@ -22,6 +22,9 @@ await build({
   platform: "node",
   target: ["node22"],
   packages: "external",
+  // tsconfig.json maps the engine's package name to ../core/src (for typecheck and tests), and esbuild applies those
+  // paths before `packages: "external"`, which inlined the engine's source up to 1.2.0. Naming it here keeps it an import.
+  external: ["@teststaff/ci-failure-triage-core", "@teststaff/ci-failure-triage-core/*"],
   minify: false,
   legalComments: "inline",
   banner: { js: `#!/usr/bin/env node\n// ${pkg.name} ${pkg.version} · ${pkg.license} · https://github.com/teststaffhq/ci-failure-triage` },

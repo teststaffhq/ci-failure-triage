@@ -1,5 +1,12 @@
 # Changelog: @teststaff/ci-failure-triage
 
+## 1.2.1 (2026-12-02)
+
+`dist/cli.js` now imports the engine from its `@teststaff/ci-failure-triage-core` dependency (1.3.0, pinned exactly),
+as the package said it did. Versions 1.0.0 to 1.2.0 carried a copy of the engine's source inside `cli.js` (the build
+followed the repository's TypeScript path mapping); the release checks kept that copy equal to the pinned engine
+version, so results do not change. `cli.js` is about 51 KB instead of 150 KB.
+
 ## 1.2.0 (2026-12-02)
 
 The optional summary by your own model, off unless `--summary-provider` is set: `openai-compatible` (`fetch` to
