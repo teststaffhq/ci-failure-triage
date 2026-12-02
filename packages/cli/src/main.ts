@@ -33,7 +33,7 @@ import { renderText, safe } from "./text";
  * tool's own errors are its own words (a parser's message is never quoted).
  */
 
-export const CLI_VERSION = "1.2.1";
+export const CLI_VERSION = "1.2.2";
 
 export interface Io {
   stdout: (text: string) => void;

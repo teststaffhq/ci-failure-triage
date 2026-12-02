@@ -1,5 +1,12 @@
 # Changelog: @teststaff/ci-failure-triage
 
+## 1.2.2 (2026-12-02)
+
+On engine 1.3.1 (pinned exactly). `--format markdown` no longer lets report text become a link on GitHub: group
+titles, test names, run labels and files are in code spans, and the engine's sentences around report strings break
+`://`, `www.` and `@` with a zero-width space (a job summary autolinked a URL from a failure message in a group
+heading). Groups, labels and counts are unchanged; the CLI's own code is as in 1.2.1.
+
 ## 1.2.1 (2026-12-02)
 
 `dist/cli.js` now imports the engine from its `@teststaff/ci-failure-triage-core` dependency (1.3.0, pinned exactly),

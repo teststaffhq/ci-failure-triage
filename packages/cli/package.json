@@ -1,6 +1,6 @@
 {
   "name": "@teststaff/ci-failure-triage",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Groups CI test failures by cause and finds flaky tests, from the command line. Reads Playwright JSON, JUnit XML, Mochawesome and CTRF reports. Fixed rules; no network unless you post to TestStaff or ask your own model for a summary.",
   "license": "Apache-2.0",
   "author": "TestStaff (Pixel Market LLC)",
