@@ -5,12 +5,14 @@
 A fix: report text in `exportMarkdown` could become a link on GitHub. Results are unchanged (the JSON differs only
 in `engine_version`).
 
-- Each group heading (`### N. <title>`; the title is a failure message's first line, not masked) now holds the title
-  in a code span. GitHub autolinked a URL, `www.` address or email in it, and the Action puts this export in the job
-  summary.
-- `escapeMarkdown` (test names, run labels and the engine's sentences around report strings, in `exportMarkdown` and
-  in the notes of `exportComment`) breaks `://`, `www.` and `@` with a zero-width space: GitHub links them even when
-  they are written with backslashes. The pattern lines are unchanged.
+- Report strings that stand alone are in code spans, as in `exportComment`: each group heading's title (a failure
+  message's first line, not masked; GitHub autolinked a URL, `www.` address or email in it, and the Action puts this
+  export in the job summary), test names, run labels and files. Control characters in them become spaces (a CR in a
+  file name ended its code span). The pattern lines are unchanged.
+- `escapeMarkdown` (the engine's sentences around report strings, such as a generic group's file in its reason, and
+  the notes of `exportComment`) turns control characters into spaces, escapes `&` (GitHub decodes `&colon;` or
+  `&commat;` before it links) and breaks `://`, `www.` and `@` before a letter or digit with a zero-width space:
+  GitHub links them even when they are written with backslashes.
 
 ## 1.3.0 (2026-12-02)
 

@@ -31,19 +31,24 @@ export const LABEL_NAMES: Record<FlakyLabel, string> = {
 
 const ZWSP = String.fromCharCode(0x200b);
 
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/g;
+
 /**
- * Escapes Markdown punctuation in plain text (test names, run labels, the engine's sentences around report strings),
- * so report strings cannot format or link. GitHub autolinks `https://…`, `www.…`, emails and @mentions even when
- * they are written with backslashes (checked against its renderer, 2026-12-02), so a zero-width space breaks them:
- * before `://`, after `www` and after `@`. Text a reader copies whole (a failure message) goes in a code span instead.
+ * Escapes Markdown punctuation in plain text (the engine's sentences around report strings, such as a group's
+ * reason), so report strings cannot format or link. Control characters become spaces (a CR would end the line) and
+ * `&` is escaped (GitHub decodes `&colon;` or `&commat;` before it links). GitHub autolinks `https://…`, `www.…`,
+ * emails and @mentions even when they are written with backslashes (checked against its renderer, 2026-12-02), so a
+ * zero-width space breaks them: before `://`, after `www` and between `@` and a letter or digit. Report strings that
+ * stand alone (titles, test names, files) go in code spans instead, so they copy exactly.
  */
 export function escapeMarkdown(text: string): string {
   return text
-    .replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`)
-    .replace(/\n/g, " ")
+    .replace(CONTROL, " ")
+    .replace(/[\\`*_{}[\]()#+!|<>~&]/g, (c) => `\\${c}`)
     .replace(/:\/\//g, `${ZWSP}://`)
     .replace(/(www)\./gi, `$1${ZWSP}.`)
-    .replace(/@/g, `@${ZWSP}`);
+    .replace(/@(?=[A-Za-z0-9])/g, `@${ZWSP}`);
 }
 
 function longestRun(text: string, ch: string): number {
@@ -100,6 +105,15 @@ export interface MarkdownOptions {
   maxGroups?: number;
 }
 
+/** A report string that stands alone (title, test name, file, run label): one line in a code span, never a link. */
+function inline(text: string): string {
+  return codeSpan(text.replace(CONTROL, " "));
+}
+
+/**
+ * Issue-ready Markdown. Report strings are in code spans or fenced blocks (titles, test names, files, run labels,
+ * patterns, messages); the engine's sentences around them go through `escapeMarkdown`.
+ */
 export function exportMarkdown(result: Result, options: MarkdownOptions = {}): string {
   const { attribution = true, maxGroups = 10 } = options;
   const s = result.summary;
@@ -124,8 +138,8 @@ export function exportMarkdown(result: Result, options: MarkdownOptions = {}): s
   if (runFindings.length) {
     out.push("## Runs that reported errors outside tests", "");
     for (const r of runFindings) {
-      out.push(`- ${escapeMarkdown(r.label)}${r.didNotStart ? " (did not start)" : ""}`);
-      for (const e of r.runErrors) out.push(`  - ${codeSpan(e.firstLine)}`);
+      out.push(`- ${inline(r.label)}${r.didNotStart ? " (did not start)" : ""}`);
+      for (const e of r.runErrors) out.push(`  - ${inline(e.firstLine)}`);
     }
     out.push("");
   }
@@ -134,7 +148,7 @@ export function exportMarkdown(result: Result, options: MarkdownOptions = {}): s
     out.push("## Failure groups", "");
     for (const c of result.clusters.slice(0, maxGroups)) {
       // The title is a failure message's first line, not masked: in a code span it can neither format nor link.
-      out.push(`### ${c.rank}. ${codeSpan(c.title)}`, "");
+      out.push(`### ${c.rank}. ${inline(c.title)}`, "");
       out.push(`- Pattern: ${codeSpan(c.display)}`);
       out.push(`- Category: ${CATEGORY_NAMES[c.category]} (${ruleLabel(c.rule)})`);
       out.push(`- Why grouped: ${escapeMarkdown(c.reason.text)}`);
@@ -143,7 +157,7 @@ export function exportMarkdown(result: Result, options: MarkdownOptions = {}): s
       else if (c.notInLatest) out.push("- Not in the latest run");
       const ex = c.examples[0];
       if (ex) {
-        out.push(`- Example: ${escapeMarkdown(ex.testName)}${ex.file ? ` (${codeSpan(ex.file)})` : ""}`, "");
+        out.push(`- Example: ${inline(ex.testName)}${ex.file ? ` (${inline(ex.file)})` : ""}`, "");
         out.push(codeBlock(ex.message), "");
       } else out.push("");
     }
@@ -153,7 +167,7 @@ export function exportMarkdown(result: Result, options: MarkdownOptions = {}): s
   if (result.flaky.length) {
     out.push("## Flaky and intermittent tests", "");
     for (const f of result.flaky) {
-      out.push(`- **${escapeMarkdown(f.name)}**${f.file ? ` (${codeSpan(f.file)})` : ""}: ${LABEL_NAMES[f.primary]}, ${escapeMarkdown(f.text)}`);
+      out.push(`- **${inline(f.name)}**${f.file ? ` (${inline(f.file)})` : ""}: ${LABEL_NAMES[f.primary]}, ${escapeMarkdown(f.text)}`);
     }
     out.push("");
   }
