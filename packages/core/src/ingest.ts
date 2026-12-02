@@ -14,7 +14,10 @@ import { commitFrom } from "./util";
 export const INGEST_LIMITS = {
   /** Per-test entries the endpoint takes in one run. */
   maxTests: 2_000,
-  /** The body's size in UTF-8 bytes before the tests are left out (the endpoint refuses over 256 KB). */
+  /**
+   * The body's size in UTF-8 bytes before the tests are left out (the endpoint refuses over 256 KB). Measured on
+   * `JSON.stringify(body)`, compact: send exactly that text.
+   */
   maxBodyBytes: 250_000,
   nameChars: 300,
   fileChars: 300,
@@ -71,12 +74,20 @@ export interface IngestPayload {
 
 const WORSE: Record<Status, number> = { failed: 3, flaky: 2, passed: 1, skipped: 0 };
 
-/** C0 controls and DEL (the endpoint's rule) become spaces; then trimmed, cut and trimmed again. */
+/**
+ * C0 controls and DEL (the endpoint's rule) become spaces, and half a character (a lone surrogate, which the
+ * portal's database refuses, losing the whole run) becomes U+FFFD; then trimmed, cut and trimmed again.
+ */
 function clean(text: string, max: number): string {
   let out = "";
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    out += code < 0x20 || code === 0x7f ? " " : text[i];
+    if (code < 0x20 || code === 0x7f) out += " ";
+    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+      out += text[i]! + text[i + 1]!;
+      i++;
+    } else if (code >= 0xd800 && code <= 0xdfff) out += "�";
+    else out += text[i];
   }
   out = out.trim();
   if (out.length > max) {
@@ -157,10 +168,12 @@ export function ingestBody(result: Result, meta: IngestMeta = {}): IngestPayload
     if (!before) byKey.set(key, e);
     else {
       merged++;
-      if (WORSE[e.status] > WORSE[before.status]) byKey.set(key, e);
+      // The worse status wins; on a tie, more retries (the portal reads a pass after retries as a flake).
+      if (WORSE[e.status] > WORSE[before.status] || (WORSE[e.status] === WORSE[before.status] && e.retries > before.retries)) byKey.set(key, e);
     }
   }
   const tests = [...byKey.values()];
+  // The counts are the run's (every test the reports hold), so after a merge they can exceed the entries sent.
 
   const body: IngestBody = {
     suite: clean(meta.suite ?? "", INGEST_LIMITS.suiteChars) || "tests",

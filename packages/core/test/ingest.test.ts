@@ -18,7 +18,9 @@ function endpointProblems(body: IngestBody): string[] {
   for (const k of ["passed", "failed", "flaky"] as const) if (!whole(body[k], 1_000_000)) problems.push(k);
   if (body.duration_ms !== null && !whole(body.duration_ms, 2_147_483_647)) problems.push("duration_ms");
   if (body.commit_sha !== null && !/^[A-Za-z0-9._/-]{1,64}$/.test(body.commit_sha)) problems.push("commit_sha");
-  if (body.run_url !== null && (body.run_url.length > 500 || new URL(body.run_url).protocol !== "https:")) problems.push("run_url");
+  if (body.run_url !== null && (body.run_url.length > 500 || !URL.canParse(body.run_url) || new URL(body.run_url).protocol !== "https:")) problems.push("run_url");
+  // The portal's database refuses half a character (a lone surrogate) anywhere in the body.
+  if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(JSON.stringify(body).replace(/\\u[0-9a-f]{4}/gi, (m) => String.fromCharCode(parseInt(m.slice(2), 16))))) problems.push("lone surrogate");
   if (new TextEncoder().encode(JSON.stringify(body)).length > 256 * 1024) problems.push("body over 256 KB");
   if (body.tests) {
     if (body.tests.length > 2000) problems.push("over 2,000 tests");
@@ -79,7 +81,9 @@ describe("ingestBody: every fixture", () => {
         expected.set(`${e.file}\u0000${e.name}`, expected.get(`${e.file}\u0000${e.name}`) ?? e);
       }
       expect(body.tests!.length).toBe(expected.size);
-      if (merged === 0) expect(body.tests).toEqual([...expected.values()]);
+      // No fixture holds the same name and file twice, so every exported test is sent as it is.
+      expect(merged).toBe(0);
+      expect(body.tests).toEqual([...expected.values()]);
       // No message, stack, group or report text: only the five fields per test.
       const text = JSON.stringify(body);
       for (const c of result.clusters) expect(text).not.toContain(c.display.slice(0, 40));
@@ -137,6 +141,51 @@ describe("ingestBody: cleaning each entry to the endpoint's rules", () => {
     expect(body.tests![1]!.name).toBe("a".repeat(299));
     expect(body.tests![1]!.file).toBe("g".repeat(299));
     expect(endpointProblems(body)).toEqual([]);
+  });
+
+  it("half a character from the report (a lone surrogate, which the portal's database refuses) becomes U+FFFD", () => {
+    const { body } = ingestBody(
+      resultOf([
+        test({ name: "a\ud800b", file: "x\udc00.ts" }),
+        test({ name: "ok \u{1F600}", file: "\ud83d" }),
+      ]),
+      { suite: "s\udfff" },
+    );
+    expect(body.tests!.map((t) => [t.name, t.file])).toEqual([
+      ["a�b", "x�.ts"],
+      ["ok \u{1F600}", "�"],
+    ]);
+    expect(body.suite).toBe("s�");
+    expect(endpointProblems(body)).toEqual([]);
+  });
+
+  it("names that repeat only after the cut to 300 are merged", () => {
+    const p = ingestBody(resultOf([test({ name: "n".repeat(300) + "A", status: "passed" }), test({ name: "n".repeat(300) + "B", status: "failed" })]));
+    expect(p.merged).toBe(1);
+    expect(p.body.tests).toEqual([{ name: "n".repeat(300), file: "tests/a.spec.ts", status: "failed", retries: 0, duration_ms: 10 }]);
+    expect(endpointProblems(p.body)).toEqual([]);
+  });
+
+  it("on a status tie the entry with more retries is kept, with its own retries and duration", () => {
+    const p = ingestBody(
+      resultOf([
+        test({ name: "x", suite: "a", status: "passed", retries: 0, durationMs: 5 }),
+        test({ name: "x", suite: "b", status: "passed", retries: 2, durationMs: 50 }),
+        test({ name: "y", suite: "a", status: "flaky", retries: 1, durationMs: 7 }),
+        test({ name: "y", suite: "b", status: "failed", retries: 3, durationMs: 70 }),
+      ]),
+    );
+    expect(p.body.tests).toEqual([
+      { name: "x", file: "tests/a.spec.ts", status: "passed", retries: 2, duration_ms: 50 },
+      { name: "y", file: "tests/a.spec.ts", status: "failed", retries: 3, duration_ms: 70 },
+    ]);
+  });
+
+  it("counts that are not finite numbers become 0", () => {
+    const p = ingestBody(resultOf([test({ name: "a", retries: Number.POSITIVE_INFINITY })], { passed: Number.NaN, failed: Number.POSITIVE_INFINITY, flaky: -3, durationMs: Number.NaN }));
+    expect(p.body).toMatchObject({ passed: 0, failed: 0, flaky: 0, duration_ms: null });
+    expect(p.body.tests![0]!.retries).toBe(0);
+    expect(endpointProblems(p.body)).toEqual([]);
   });
 
   it("retries are clamped to 0–10 (single-run merging can pass 10); durations are whole milliseconds ≥ 0", () => {
@@ -249,6 +298,29 @@ describe("ingestBody: the size limits (the counts alone)", () => {
     const p = ingestBody(resultOf(tests));
     expect(p.testsLeftOut).toBeNull();
     expect(p.merged).toBe(1);
+  });
+
+  it("the size check agrees with TextEncoder at the edge (emoji: 4 bytes, accents: 2)", () => {
+    const name = (i: number) => `${i} ${"\u{1F600}".repeat(40)}${"é".repeat(100)}`;
+    const make = (n: number) => resultOf(Array.from({ length: n }, (_, i) => test({ name: name(i), key: `k${i}` })));
+    const bytes = (b: IngestBody) => new TextEncoder().encode(JSON.stringify(b)).length;
+    let lastIn = 0;
+    for (let n = 400; n <= 900; n += 1) {
+      const p = ingestBody(make(n));
+      if (p.testsLeftOut === null) {
+        expect(bytes(p.body)).toBeLessThanOrEqual(INGEST_LIMITS.maxBodyBytes);
+        lastIn = n;
+      } else {
+        expect(p.testsLeftOut).toBe("too-large");
+        // One more test than the last body that fit passes 250,000 bytes.
+        const fit = ingestBody(make(lastIn)).body;
+        const entry = JSON.stringify({ name: name(lastIn), file: "tests/a.spec.ts", status: "passed", retries: 0, duration_ms: 10 });
+        expect(bytes(fit) + new TextEncoder().encode(entry).length + 1).toBeGreaterThan(INGEST_LIMITS.maxBodyBytes);
+        break;
+      }
+    }
+    expect(lastIn).toBeGreaterThan(400);
+    expect(lastIn).toBeLessThan(900);
   });
 
   it("a body over 250 KB (long names, multi-byte text) leaves the tests out", () => {
