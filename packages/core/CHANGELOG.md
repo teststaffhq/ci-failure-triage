@@ -1,5 +1,17 @@
 # Changelog: @teststaff/ci-failure-triage-core
 
+## 1.3.1 (2026-12-02)
+
+A fix: report text in `exportMarkdown` could become a link on GitHub. Results are unchanged (the JSON differs only
+in `engine_version`).
+
+- Each group heading (`### N. <title>`; the title is a failure message's first line, not masked) now holds the title
+  in a code span. GitHub autolinked a URL, `www.` address or email in it, and the Action puts this export in the job
+  summary.
+- `escapeMarkdown` (test names, run labels and the engine's sentences around report strings, in `exportMarkdown` and
+  in the notes of `exportComment`) breaks `://`, `www.` and `@` with a zero-width space: GitHub links them even when
+  they are written with backslashes. The pattern lines are unchanged.
+
 ## 1.3.0 (2026-12-02)
 
 For the optional post to a TestStaff portal. Results and the exports are unchanged (the JSON differs only in

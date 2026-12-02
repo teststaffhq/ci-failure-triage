@@ -29,9 +29,21 @@ export const LABEL_NAMES: Record<FlakyLabel, string> = {
   intermittent: "Intermittent",
 };
 
-/** Escapes Markdown punctuation in plain text (test names, titles), so report strings cannot format or link. */
+const ZWSP = String.fromCharCode(0x200b);
+
+/**
+ * Escapes Markdown punctuation in plain text (test names, run labels, the engine's sentences around report strings),
+ * so report strings cannot format or link. GitHub autolinks `https://…`, `www.…`, emails and @mentions even when
+ * they are written with backslashes (checked against its renderer, 2026-12-02), so a zero-width space breaks them:
+ * before `://`, after `www` and after `@`. Text a reader copies whole (a failure message) goes in a code span instead.
+ */
 export function escapeMarkdown(text: string): string {
-  return text.replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`).replace(/\n/g, " ");
+  return text
+    .replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`)
+    .replace(/\n/g, " ")
+    .replace(/:\/\//g, `${ZWSP}://`)
+    .replace(/(www)\./gi, `$1${ZWSP}.`)
+    .replace(/@/g, `@${ZWSP}`);
 }
 
 function longestRun(text: string, ch: string): number {
@@ -48,7 +60,6 @@ function longestRun(text: string, ch: string): number {
 const MAX_TICKS = 40;
 const LONG_TICKS = new RegExp(`\`{${MAX_TICKS + 1},}`, "g");
 const TICK_CHUNKS = new RegExp(`\`{1,${MAX_TICKS}}`, "g");
-const ZWSP = String.fromCharCode(0x200b);
 
 /**
  * Splits every run of more than MAX_TICKS backticks, so the fence around the text stays short: GitHub ends a code span
@@ -122,7 +133,8 @@ export function exportMarkdown(result: Result, options: MarkdownOptions = {}): s
   if (result.clusters.length) {
     out.push("## Failure groups", "");
     for (const c of result.clusters.slice(0, maxGroups)) {
-      out.push(`### ${c.rank}. ${escapeMarkdown(c.title)}`, "");
+      // The title is a failure message's first line, not masked: in a code span it can neither format nor link.
+      out.push(`### ${c.rank}. ${codeSpan(c.title)}`, "");
       out.push(`- Pattern: ${codeSpan(c.display)}`);
       out.push(`- Category: ${CATEGORY_NAMES[c.category]} (${ruleLabel(c.rule)})`);
       out.push(`- Why grouped: ${escapeMarkdown(c.reason.text)}`);

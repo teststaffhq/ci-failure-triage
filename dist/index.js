@@ -1,4 +1,4 @@
-// ci-failure-triage action 1.2.0 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
+// ci-failure-triage action 1.2.1 · Apache-2.0 · https://github.com/teststaffhq/ci-failure-triage
 import { createRequire as __ctCreateRequire } from "node:module";
 const require = __ctCreateRequire(import.meta.url);
 var __create = Object.create;
@@ -106204,8 +106204,9 @@ var LABEL_NAMES = {
   "same-commit": "Flaky (same commit)",
   intermittent: "Intermittent"
 };
+var ZWSP = String.fromCharCode(8203);
 function escapeMarkdown(text) {
-  return text.replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`).replace(/\n/g, " ");
+  return text.replace(/[\\`*_{}[\]()#+!|<>~]/g, (c) => `\\${c}`).replace(/\n/g, " ").replace(/:\/\//g, `${ZWSP}://`).replace(/(www)\./gi, `$1${ZWSP}.`).replace(/@/g, `@${ZWSP}`);
 }
 function longestRun(text, ch) {
   let best = 0;
@@ -106219,7 +106220,6 @@ function longestRun(text, ch) {
 var MAX_TICKS = 40;
 var LONG_TICKS = new RegExp(`\`{${MAX_TICKS + 1},}`, "g");
 var TICK_CHUNKS = new RegExp(`\`{1,${MAX_TICKS}}`, "g");
-var ZWSP = String.fromCharCode(8203);
 function shortTicks(text) {
   return text.replace(LONG_TICKS, (run2) => run2.match(TICK_CHUNKS).join(ZWSP));
 }
@@ -106276,7 +106276,7 @@ function exportMarkdown(result, options = {}) {
   if (result.clusters.length) {
     out.push("## Failure groups", "");
     for (const c of result.clusters.slice(0, maxGroups)) {
-      out.push(`### ${c.rank}. ${escapeMarkdown(c.title)}`, "");
+      out.push(`### ${c.rank}. ${codeSpan(c.title)}`, "");
       out.push(`- Pattern: ${codeSpan(c.display)}`);
       out.push(`- Category: ${CATEGORY_NAMES[c.category]} (${ruleLabel(c.rule)})`);
       out.push(`- Why grouped: ${escapeMarkdown(c.reason.text)}`);
@@ -106730,7 +106730,7 @@ function ingestBody(result, meta = {}) {
 }
 
 // ../packages/core/src/index.ts
-var ENGINE_VERSION = "1.3.0";
+var ENGINE_VERSION = "1.3.1";
 function stripBom(text) {
   return text.charCodeAt(0) === 65279 ? text.slice(1) : text;
 }
@@ -107664,7 +107664,7 @@ function readActionInputs(get) {
 }
 
 // src/main.ts
-var ACTION_VERSION = "1.2.0";
+var ACTION_VERSION = "1.2.1";
 var HISTORY_DIR = ".ci-failure-triage";
 var SUMMARY_MAX_BYTES = 1e6;
 var SUMMARY_TOP_CHARS = 3e5;

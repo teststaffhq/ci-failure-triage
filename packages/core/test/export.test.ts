@@ -1,11 +1,20 @@
+import { micromark } from "micromark";
+import { gfm, gfmHtml } from "micromark-extension-gfm";
 import { describe, expect, it } from "vitest";
 
 import { codeBlock, codeSpan, escapeMarkdown } from "../src/export";
 import { analyze, ATTRIBUTION, exportJson, exportMarkdown, exportPrompt, SUMMARY_KEYS, summaryParams } from "../src/index";
 import { ctrf, fixture, SCENARIOS, T0 } from "./helpers";
 
+const Z = "\u200b";
+
 async function sample() {
   return analyze(SCENARIOS["playwright-three-runs"]!.map((f) => fixture(f)));
+}
+
+/** CommonMark + GFM (autolink literals included), as GitHub renders a job summary or an issue. */
+function render(md: string): string {
+  return micromark(md, { allowDangerousHtml: true, extensions: [gfm()], htmlExtensions: [gfmHtml()] });
 }
 
 describe("Markdown", () => {
@@ -19,13 +28,48 @@ describe("Markdown", () => {
   });
 
   it("escapes report strings so they cannot format, link or break out of code", async () => {
-    expect(escapeMarkdown("a|b `c` *d* [x](http://e) <script>")).toBe("a\\|b \\`c\\` \\*d\\* \\[x\\]\\(http://e\\) \\<script\\>");
+    expect(escapeMarkdown("a|b `c` *d* [x](http://e) <script>")).toBe("a\\|b \\`c\\` \\*d\\* \\[x\\]\\(http\u200b://e\\) \\<script\\>");
+    expect(escapeMarkdown("WWW.a.b www.c.d bob@e.f @octocat")).toBe(`WWW${Z}.a.b www${Z}.c.d bob@${Z}e.f @${Z}octocat`);
     expect(codeSpan("a `b` c")).toBe("``a `b` c``");
     expect(codeSpan("`x`")).toBe("`` `x` ``");
     expect(codeBlock("```js\nboom\n```")).toBe("````text\n```js\nboom\n```\n````");
     const r = await analyze([ctrf("r.json", [{ name: "pipe | name `tick` [link](http://x)", status: "failed", message: "Error: bad | value ` here and there" }])]);
     const md = exportMarkdown(r);
-    expect(md).toContain("pipe \\| name \\`tick\\` \\[link\\]\\(http://x\\)");
+    expect(md).toContain("pipe \\| name \\`tick\\` \\[link\\]\\(http\u200b://x\\)");
+  });
+
+  it("renders no link from report text: group headings, test names and reasons (micromark + GFM)", async () => {
+    const r = await analyze([
+      ctrf("r.json", [
+        {
+          name: "loads https://evil.example/a and www.evil.example for bob@evil.example, cc @octocat",
+          status: "failed",
+          file: "tests/https://evil.example/a.spec.ts",
+          message: "Error: image https://evil.example/p.png?x=1 did not load from www.evil.example for bob@evil.example, cc @octocat\nat x (a.ts:1:1)",
+        },
+        // A generic message (fewer than 4 words once masked): its reason names the file.
+        { name: "generic", status: "failed", file: "www.evil.example/g.spec.ts", message: "Error: https://evil.example/g" },
+        { name: "retries mailto:eve@evil.example and HTTPS://EVIL.EXAMPLE/F", status: "passed", flaky: true, message: "Error: flaked at WWW.EVIL.EXAMPLE" },
+      ]),
+    ]);
+    expect(r.clusters.length).toBeGreaterThanOrEqual(2);
+    const md = exportMarkdown(r);
+    // The masked pattern lines are as before.
+    for (const c of r.clusters) expect(md).toContain(`- Pattern: ${codeSpan(c.display)}`);
+    // Each heading holds its title in a code span.
+    for (const c of r.clusters) expect(md).toContain(`### ${c.rank}. ${codeSpan(c.title)}`);
+
+    const html = render(md);
+    expect(html).toContain("<h3>1. <code>Error: image https://evil.example/p.png?x=1");
+    const links = html.match(/<a [^>]*>/g) ?? [];
+    expect(links).toEqual(['<a href="https://teststaff.com/tools/ci-failure-triage">']);
+    const outside = html
+      .replace(/<pre>[\s\S]*?<\/pre>/g, " ")
+      .replace(/<code>[\s\S]*?<\/code>/g, " ")
+      .replace(/<a href="https:\/\/teststaff\.com\/tools\/ci-failure-triage">https:\/\/teststaff\.com\/tools\/ci-failure-triage<\/a>/g, " ");
+    // Outside code, nothing GitHub would autolink or mention is left whole.
+    expect(outside).toContain("evil.example");
+    expect(outside).not.toMatch(/[a-z]:\/\/|www\.|@[\w.-]/i);
   });
 });
 

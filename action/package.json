@@ -1,6 +1,6 @@
 {
   "name": "ci-failure-triage-action",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "The GitHub Action: built to ../dist/index.js (one esbuild bundle, committed).",
   "license": "Apache-2.0",

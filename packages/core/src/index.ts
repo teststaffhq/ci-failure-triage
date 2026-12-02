@@ -17,7 +17,7 @@ import { readZip } from "./zip";
  *   const result = await analyze([{ name, lastModified, data }], {}, onProgress);
  */
 
-export const ENGINE_VERSION = "1.3.0";
+export const ENGINE_VERSION = "1.3.1";
 
 export * from "./model";
 export { LIMITS, THRESHOLDS } from "./limits";
