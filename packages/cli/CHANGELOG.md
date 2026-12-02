@@ -1,5 +1,14 @@
 # Changelog: @teststaff/ci-failure-triage
 
+## 1.2.0 (2026-12-02)
+
+The optional summary by your own model, off unless `--summary-provider` is set: `openai-compatible` (`fetch` to
+`<base-url>/chat/completions`, key from `SUMMARY_API_KEY`, optional) or `anthropic` (Anthropic's official SDK, an
+optional peer dependency loaded only for this provider; key from `ANTHROPIC_API_KEY`; default model
+`claude-opus-5-5`, low effort, the server-side refusal fallback on). It sends the redacted prompt only (test names
+with `--summary-test-names`); `--summary-dry-run` prints exactly what would be sent and sends nothing. The answer is
+cleaned, cut to 4,000 characters and fenced. On engine 1.3.0, as 1.1.0.
+
 ## 1.1.0 (2026-12-02)
 
 On `@teststaff/ci-failure-triage-core` 1.3.0.

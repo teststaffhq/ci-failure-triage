@@ -7,9 +7,16 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 describe("the npm package", () => {
   it("depends on the engine only, pinned exactly at pack time (workspace:* becomes the version)", () => {
     expect(pkg["dependencies"]).toEqual({ "@teststaff/ci-failure-triage-core": "workspace:*" });
-    for (const field of ["peerDependencies", "optionalDependencies", "bundleDependencies", "bundledDependencies"]) {
+    for (const field of ["optionalDependencies", "bundleDependencies", "bundledDependencies"]) {
       expect(pkg[field], field).toBeUndefined();
     }
+  });
+
+  it("Anthropic's SDK is an optional peer (installed only by those who choose that provider), tested at its floor", () => {
+    expect(pkg["peerDependencies"]).toEqual({ "@anthropic-ai/sdk": "^1.16.0" });
+    expect(pkg["peerDependenciesMeta"]).toEqual({ "@anthropic-ai/sdk": { optional: true } });
+    const dev = pkg["devDependencies"] as Record<string, string>;
+    expect(`^${dev["@anthropic-ai/sdk"]}`).toBe((pkg["peerDependencies"] as Record<string, string>)["@anthropic-ai/sdk"]);
   });
 
   it("runs nothing on install", () => {

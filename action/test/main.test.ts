@@ -411,7 +411,11 @@ describe("inputs, outputs and the exit", () => {
   it("action.yml declares the inputs the code reads and the outputs it sets; versions agree", () => {
     const yml = readFileSync(new URL("../../action.yml", import.meta.url), "utf8");
     const section = (name: string) => [...(yml.split(new RegExp(`^${name}:\\s*$`, "m"))[1] ?? "").split(/^\S/m)[0]!.matchAll(/^ {2}([a-z-]+):/gm)].map((m) => m[1]);
-    expect(section("inputs").sort()).toEqual(["attribution", "comment", "fail-on", "github-token", "history-runs", "reports", "save-history", "suite", "teststaff-api-key", "teststaff-url"]);
+    expect(section("inputs").sort()).toEqual([
+      "attribution", "comment", "fail-on", "github-token", "history-runs", "reports", "save-history", "suite",
+      "summary-api-key", "summary-base-url", "summary-dry-run", "summary-model", "summary-provider", "summary-test-names",
+      "teststaff-api-key", "teststaff-url",
+    ]);
     expect(section("outputs").sort()).toEqual(["failed-tests", "flaky-tests", "groups", "new-groups", "report-json"]);
     expect(yml).toMatch(/using: node24/);
     // GitHub Marketplace refuses a description of 125 characters or more.
@@ -421,5 +425,10 @@ describe("inputs, outputs and the exit", () => {
     expect(yml).toMatch(/main: dist\/index\.js/);
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
     expect(pkg.version).toBe(ACTION_VERSION);
+    // The bundle takes Anthropic's SDK from the CLI's summary module: one exact version for both.
+    const deps = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> }).dependencies;
+    const cliDev = (JSON.parse(readFileSync(new URL("../../packages/cli/package.json", import.meta.url), "utf8")) as { devDependencies: Record<string, string> }).devDependencies;
+    expect(deps["@anthropic-ai/sdk"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(deps["@anthropic-ai/sdk"]).toBe(cliDev["@anthropic-ai/sdk"]);
   });
 });

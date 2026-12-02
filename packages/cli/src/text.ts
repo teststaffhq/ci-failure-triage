@@ -62,6 +62,8 @@ export interface TextOptions {
   posted?: boolean;
   /** "action": the GitHub Action's log, where the comment and the cache also leave the runner. */
   footer?: "cli" | "action";
+  /** Where the optional model summary sends the redacted prompt (the footer says so); null when nothing is sent. */
+  summaryHost?: string | null;
 }
 
 export function renderText(result: Result, options: TextOptions): string {
@@ -145,12 +147,13 @@ export function renderText(result: Result, options: TextOptions): string {
     for (const n of notes) out.push(`  ${safe(n, 400)}`);
     out.push("");
   }
-  if (options.footer === "action") out.push(`Fixed rules, no AI.${options.posted ? " The run's counts and test results were sent to your TestStaff portal." : ""}`);
-  else
-    out.push(
-      options.posted
-      ? "Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine."
-      : "Fixed rules, no AI. Nothing left this machine.",
-  );
+  // What left the machine: the portal post and the summary's prompt, each only when the user asked for it.
+  const posted = options.posted ? " The run's counts and test results were sent to your TestStaff portal." : "";
+  const summary = options.summaryHost ? ` The redacted prompt (patterns and counts) goes to ${safe(options.summaryHost, 200)} for your model's summary.` : "";
+  const rules = options.summaryHost ? "Fixed rules, no AI, for the groups." : "Fixed rules, no AI.";
+  if (options.footer === "action") out.push(`${rules}${posted}${summary}`);
+  else if (!posted && !summary) out.push("Fixed rules, no AI. Nothing left this machine.");
+  else if (!summary) out.push("Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine.");
+  else out.push(`${rules}${posted}${summary}`);
   return out.join("\n") + "\n";
 }

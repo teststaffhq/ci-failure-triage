@@ -40,6 +40,8 @@ export class Repo {
   /** TestStaff's ingest endpoint at https://teststaff.test: what it received, and its next answers (201 by default). */
   ingested: { headers: Headers; body: Record<string, unknown> }[] = [];
   ingestAnswers: number[] = [];
+  /** The summary's model server (any host but GitHub's API); unset: such a request is a test failure. */
+  model: ((url: string, init: RequestInit) => Promise<Response>) | null = null;
 
   comment(issue: number, body: string, login = "github-actions[bot]"): Comment {
     const c = { id: this.nextId++, body, user: { login, type: login.endsWith("[bot]") ? "Bot" : "User" } };
@@ -58,7 +60,7 @@ export class Repo {
       const status = this.ingestAnswers.shift() ?? 201;
       return json(status, status < 300 ? { id: "run-1" } : { error: "x" });
     }
-    if (url.origin !== "https://api.github.com") return json(500, { message: "unexpected host" });
+    if (url.origin !== "https://api.github.com") return this.model ? this.model(input, init) : json(500, { message: "unexpected host" });
     if (method === "GET" && url.pathname === "/user") return this.tokenUser ? json(200, { login: this.tokenUser }) : json(403, { message: "Resource not accessible by integration" });
     let m = url.pathname.match(/^\/repos\/o\/r\/issues\/(\d+)\/comments$/);
     if (m) {
@@ -109,6 +111,10 @@ export interface Job {
   files?: Record<string, string>;
   /** ACTIONS_CACHE_MODE. */
   cacheMode?: string;
+  /** More environment variables. */
+  env?: Record<string, string>;
+  /** A stand-in for Anthropic's SDK. */
+  loadAnthropic?: Deps["loadAnthropic"];
 }
 
 export interface JobResult {
@@ -154,8 +160,9 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     GITHUB_SERVER_URL: "https://github.com",
     GITHUB_API_URL: "https://api.github.com",
     ...(j.cacheMode ? { ACTIONS_CACHE_MODE: j.cacheMode } : {}),
+    ...j.env,
   };
-  const out: JobResult = { report: { comment: null, historySaved: false, posted: null }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace, secrets: [] };
+  const out: JobResult = { report: { comment: null, historySaved: false, posted: null, summary: null }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace, secrets: [] };
   const inputs: Record<string, string> = { "github-token": "ghs_test_token", ...j.inputs };
   const deps: Deps = {
     getInput: (name) => inputs[name] ?? "",
@@ -171,6 +178,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     cache: cacheOf(repo, workspace, env),
     fetch: repo.fetch,
     sleep: async () => undefined,
+    ...(j.loadAnthropic ? { loadAnthropic: j.loadAnthropic } : {}),
   };
   out.report = await run(deps);
   return out;

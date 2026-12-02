@@ -1,6 +1,7 @@
 import { cleanSuite } from "@teststaff/ci-failure-triage-core";
 
 import { TESTSTAFF_URL, teststaffBase } from "../../packages/cli/src/post";
+import { readSummaryConfig, type SummaryConfig } from "../../packages/cli/src/summary/index";
 
 /** The Action's inputs (action.yml), checked. A bad value is a setup error: the step fails and says which input. */
 
@@ -24,6 +25,8 @@ export interface ActionInputs {
   teststaffKey: string;
   /** The TestStaff site: https (http on localhost only); checked only when a key is set. */
   teststaffUrl: URL;
+  /** The optional summary by the user's model; null unless `summary-provider` is set. */
+  summary: SummaryConfig | null;
 }
 
 export class InputError extends Error {}
@@ -56,6 +59,24 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
   const teststaffKey = get("teststaff-api-key").trim();
   const teststaffUrl = teststaffKey ? teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL) : new URL(TESTSTAFF_URL);
   if (!teststaffUrl) throw new InputError('The input "teststaff-url" must be an https address.');
+  let summary: SummaryConfig | null;
+  try {
+    summary = readSummaryConfig(
+      {
+        provider: get("summary-provider"),
+        model: get("summary-model"),
+        baseUrl: get("summary-base-url"),
+        apiKey: get("summary-api-key"),
+        testNames: bool("summary-test-names", get("summary-test-names"), false),
+        dryRun: bool("summary-dry-run", get("summary-dry-run"), false),
+      },
+      (field) => `the input "summary-${field}"`,
+    );
+  } catch (e) {
+    if (e instanceof InputError) throw e;
+    const m = e instanceof Error ? e.message : "The summary inputs are not valid.";
+    throw new InputError(m.charAt(0).toUpperCase() + m.slice(1));
+  }
   return {
     reports,
     suite: cleanSuite(get("suite").trim() || "tests"),
@@ -67,5 +88,6 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
     failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"] as const, "never"),
     teststaffKey,
     teststaffUrl,
+    summary,
   };
 }

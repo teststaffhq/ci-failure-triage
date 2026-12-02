@@ -1,7 +1,8 @@
 # @teststaff/ci-failure-triage
 
 Groups the failures in your test reports by cause and finds flaky tests, from the command line, in any CI or on your
-own machine. Fixed rules, no AI model. It reads the reports where they are and makes no network request. Reads
+own machine. Fixed rules, no AI model. It reads the reports where they are and makes no network request (unless you
+turn on the optional summary by your own model, below). Reads
 Playwright JSON, JUnit XML, Mochawesome JSON and CTRF JSON reports, and `.zip` archives of them. Node 22 or later.
 
 ```sh
@@ -45,6 +46,32 @@ as on the tool page. `--runs single|auto` chooses either way.
 | `--prompt` | A redacted prompt (patterns and counts; test names only with `--prompt-test-names`) to paste into the assistant your team already uses |
 
 `--out <file>` writes the output to a file. `--no-attribution` leaves the attribution line out of Markdown and JSON.
+
+## Optional: a summary by your own model
+
+Off unless you name a provider. The tool sends the redacted prompt (what `--prompt` prints: failure patterns with
+numbers, URLs, hosts, paths and ids masked, and counts; test names only with `--summary-test-names`) with a short
+instruction, from your machine straight to that provider, and adds the answer under "Summary by your model". Nothing
+goes to TestStaff. A run with no failed or flaky test asks nothing.
+
+```sh
+# A model server in your network (any server with OpenAI's chat completions API: vLLM, Ollama, LM Studio, llama.cpp;
+# also OpenAI's API). The key, if it needs one, comes from SUMMARY_API_KEY.
+ci-failure-triage --summary-provider openai-compatible --summary-base-url http://localhost:11434/v1 --summary-model qwen2.5-coder:32b test-results/
+
+# Anthropic's API, through its official SDK (an optional peer dependency: npm install @anthropic-ai/sdk).
+# The key comes from ANTHROPIC_API_KEY; the model defaults to claude-opus-5-5 (--summary-model to change it).
+ci-failure-triage --summary-provider anthropic test-results/
+
+# Print exactly what would be sent (the system instruction, the prompt, the URL and the request body), send nothing.
+ci-failure-triage --summary-provider anthropic --summary-dry-run test-results/
+```
+
+The answer is plain text: control characters removed, cut to 4,000 characters, and in Markdown output a fenced code
+block, so an instruction hidden in a test's error message cannot make it render a link, an image or a mention. It
+works with text and Markdown output. One try, 60 seconds; a refusal, a wrong key or an unreachable server is one
+warning on standard error, and the report and the exit code are unchanged. The report's last line names the host the
+prompt went to. The provider's own terms and prices apply.
 
 ## History
 
@@ -94,11 +121,14 @@ network request.
 
 The source and the tests behind each claim are at
 [github.com/teststaffhq/ci-failure-triage](https://github.com/teststaffhq/ci-failure-triage): no network code
-outside the optional portal post (`packages/cli/test/no-network.test.ts` greps the source and runs every fixture with Node's network functions
-replaced by traps), Markdown and JSON equal to the engine's exports (`cli.test.ts`, `dist.test.ts`), history files
+outside the optional portal post and summary (`packages/cli/test/no-network.test.ts` greps the source and runs every
+fixture with Node's network functions replaced by traps; `dist.test.ts` greps the file npm ships), the summary's dry
+run, request and escaping (`summary.test.ts`), Markdown and JSON equal to the engine's exports (`cli.test.ts`,
+`dist.test.ts`), history files
 with hashes only (`packages/core/test/history.test.ts`). Every release is published from that repository's release
 workflow with npm provenance. The engine is
 [`@teststaff/ci-failure-triage-core`](https://www.npmjs.com/package/@teststaff/ci-failure-triage-core), pinned to an
-exact version; it is the only dependency.
+exact version; it is the only dependency (Anthropic's SDK is an optional peer, installed only by those who choose
+that provider).
 
 Apache-2.0. "TestStaff" is a trademark of Pixel Market LLC and is not licensed by the Apache License.

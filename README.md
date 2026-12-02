@@ -3,8 +3,8 @@
 Groups CI test failures by cause and finds flaky tests, with fixed rules you can read in this repository. It reads
 the test reports your runner already writes (Playwright JSON, JUnit XML, Mochawesome JSON, CTRF JSON, or a `.zip`
 of them), and tells you which failures share a cause, which group is new in the latest run, and which tests passed on
-a retry or flip between runs. No AI model is involved, nothing is sent anywhere, and the same input always gives the
-same result.
+a retry or flip between runs. No AI model is involved in the analysis, nothing is sent anywhere, and the same input
+always gives the same result. (An optional summary by your own model can be turned on; it is off by default.)
 
 The same engine runs the free in-browser tool at
 [teststaff.com/tools/ci-failure-triage](https://teststaff.com/tools/ci-failure-triage).
@@ -70,6 +70,12 @@ message cannot render as a link, an image or an @mention.
 | `github-token` | `${{ github.token }}` | A token that may comment on pull requests: the job's token, a GitHub App's or a personal one. The Action edits only its own comment (the bot's, or the personal token's user's) |
 | `teststaff-api-key` | (empty) | TestStaff clients only: `${{ secrets.TESTSTAFF_API_KEY }}`, the key from your portal. Sends the run to your portal's Test Runs page (below). Empty: nothing is sent |
 | `teststaff-url` | `https://teststaff.com` | Where that post goes (https; checked only when a key is set) |
+| `summary-provider` | (off) | `openai-compatible` or `anthropic`: adds a summary by your own model, below ([Optional: a summary by your own model](#optional-a-summary-by-your-own-model)) |
+| `summary-model` | | The model id. Required for `openai-compatible`; `claude-opus-5-5` for `anthropic` |
+| `summary-api-key` | | The provider's key, from a secret. Optional for `openai-compatible` (a model server in your network needs none) |
+| `summary-base-url` | | `openai-compatible`: the API's base URL, such as `http://localhost:11434/v1` (required). `anthropic`: a gateway (optional) |
+| `summary-test-names` | `false` | Also send the failing tests' names |
+| `summary-dry-run` | `false` | Log exactly what would be sent, and send nothing |
 
 Outputs: `failed-tests`, `groups`, `new-groups` (empty without comparable history), `flaky-tests`, and `report-json`,
 the path of a file with the full analysis as JSON.
@@ -92,10 +98,12 @@ only the older one is kept up to date afterwards.
 
 **What it sends, and where.** The reports are read on the runner. Without `teststaff-api-key`, the Action's only
 requests go to GitHub: the comment (with the job's token, to `GITHUB_API_URL`) and the Actions cache (through GitHub's
-toolkit, `@actions/cache`). No telemetry, no TestStaff server, no AI model. [`action/src`](action/src) is the Action's own code (bundled with the
-engine and the CLI's input, text and [`post.ts`](packages/cli/src/post.ts) modules); `github.ts` (the comment) and
-`post.ts` (the portal post) are the only modules that send requests, through the `fetch` that `index.ts` hands them,
-and tests fail if another one names a network API.
+toolkit, `@actions/cache`). No telemetry, no TestStaff server, no AI model (unless you turn on the summary below, which sends the
+redacted prompt to the model provider you name). [`action/src`](action/src) is the Action's own code (bundled with the
+engine and the CLI's input, text and [`post.ts`](packages/cli/src/post.ts) modules); `github.ts` (the comment), `post.ts` (the portal post)
+and the CLI's [`summary`](packages/cli/src/summary) modules (the optional model summary) are the only modules that
+send requests, through the `fetch` that `index.ts` hands them (the summary's `anthropic` provider through Anthropic's
+SDK), and tests fail if another one names a network API.
 
 **Posting to your TestStaff portal (TestStaff clients, optional).** With `teststaff-api-key` set, the Action also sends
 the run to `<teststaff-url>/api/ingest/test-runs`: the counts, duration, commit (the pull request's head), the link to
@@ -105,6 +113,46 @@ Pass the key as a secret: it goes in the Authorization header to that address on
 `localhost`; no redirects followed), the Action masks it in the log, and never prints it.
 A failed post (a refused key, TestStaff down) is a warning in the log: it never fails the step, and the comment's
 footer then says nothing was sent.
+
+### Optional: a summary by your own model
+
+Off unless you set `summary-provider`. The groups and labels always come from the fixed rules; the summary is a short
+text from **your** model, added at the end of the comment and of the job summary. What is sent is the redacted
+prompt that the tool page's "Copy prompt" gives you: the failure patterns (numbers, URLs, hosts, paths and ids
+masked) and the counts, plus the failing tests' names only with `summary-test-names: true`, with a short instruction.
+It goes from the runner **straight to the provider you name**: TestStaff never sees the key, the prompt or the answer.
+Run once with `summary-dry-run: true` to see in the log exactly what would be sent. A run with no failed or flaky
+test asks nothing.
+
+A model server inside your network, such as one on a self-hosted runner (any server with OpenAI's chat completions
+API: vLLM, Ollama, LM Studio, llama.cpp; also OpenAI's own API), keeps the prompt in your network:
+
+```yaml
+      - name: Triage test failures
+        if: ${{ !cancelled() }}
+        uses: teststaffhq/ci-failure-triage@v1
+        with:
+          suite: e2e
+          reports: test-results/report.json
+          summary-provider: openai-compatible
+          summary-base-url: http://models.internal:8000/v1
+          summary-model: qwen2.5-coder-32b-instruct
+          summary-api-key: ${{ secrets.MODEL_API_KEY }} # optional
+```
+
+Anthropic's API (the request goes through Anthropic's official SDK, bundled in the Action):
+
+```yaml
+          summary-provider: anthropic
+          summary-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # summary-model: claude-opus-5-5 (the default)
+```
+
+The answer is treated as data: control characters removed, cut to 4,000 characters and shown as plain text in a code
+block, under "Summary by your model (provider · model)", so an instruction hidden in a test's error message cannot make
+the comment show a link, an image or an @mention. One try with a 60-second limit; a refusal, a wrong key or an
+unreachable server is one warning in the log, and the comment is posted without a summary. Pull requests from forks
+get no secrets, so no summary that needs a key. The provider's own terms and prices apply to what you send.
 
 **Pull requests from forks.** GitHub gives a fork's pull request a read-only token, so the Action cannot comment: the
 report is in the job summary and the log says why. Do **not** switch the workflow to `pull_request_target` to get a
@@ -120,8 +168,9 @@ npx @teststaff/ci-failure-triage --history .triage/e2e.json --suite e2e --fail-o
 ```
 
 Files, directories and quoted patterns; text, Markdown, JSON or a redacted prompt; a history file of hashes that
-marks new failure groups and flaky tests across runs; `--fail-on`; no network requests unless you add
-`--post-to-teststaff` (TestStaff clients: the run's counts and per-test results to their portal). Options and exit codes:
+marks new failure groups and flaky tests across runs; `--fail-on`; the optional summary by your own model
+(`--summary-provider`, `--summary-dry-run`); no network requests unless you add `--post-to-teststaff` (TestStaff
+clients: the run's counts and per-test results to their portal) or ask for that summary. Options and exit codes:
 [`packages/cli`](packages/cli).
 
 ## Use the engine
@@ -185,6 +234,7 @@ the tests in [`packages/core/test`](packages/core/test) pin the output for each 
 | Deterministic results | [`golden.test.ts`](packages/core/test/golden.test.ts) |
 | A 10,000-test report in under 2 seconds; its comparison with 50 runs of history in under 1 second | [`perf.test.ts`](packages/core/test/perf.test.ts), its own CI step |
 | History files hold hashes only, no names, messages or paths | [`history.test.ts`](packages/core/test/history.test.ts) |
+| The optional model summary: off unless set; the dry run prints the bytes that are sent; an injection in a report cannot add a link, image or mention to the comment, which stays under GitHub's limit with it | [`packages/cli/test/summary.test.ts`](packages/cli/test/summary.test.ts) (a local OpenAI-compatible server, the real Anthropic SDK against a local server, a prompt-injection fixture), [`action/test/summary.test.ts`](action/test/summary.test.ts) |
 | No report text in the pull-request comment renders as a link, image, mention or HTML; the comment stays under GitHub's size limit | [`comment.test.ts`](packages/core/test/comment.test.ts) (rendered with a CommonMark + GFM renderer, and a 10,000-test report) |
 | The Action contacts GitHub only, edits only its own comment, saves history on the default branch only, and never fails the build unless asked | [`action/test`](action/test): the whole run against a stubbed GitHub API and cache; [`self-test.yml`](.github/workflows/self-test.yml) runs it on this repository |
 | The Action's `dist/index.js` is built from this source | CI rebuilds it and fails on any difference ([`ci.yml`](.github/workflows/ci.yml)) |

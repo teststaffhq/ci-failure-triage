@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { InputFile } from "@teststaff/ci-failure-triage-core";
 
 import { main } from "../src/main";
+import type { SummaryDeps } from "../src/summary/index";
 
 export const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 export const fx = (rel: string) => join(FIXTURES, rel);
@@ -51,7 +52,7 @@ export interface RunResult {
 
 export async function run(
   argv: string[],
-  opts: { cwd?: string; env?: Record<string, string | undefined>; sleep?: (ms: number) => Promise<void> } = {},
+  opts: { cwd?: string; env?: Record<string, string | undefined>; sleep?: (ms: number) => Promise<void>; summaryDeps?: SummaryDeps } = {},
 ): Promise<RunResult> {
   let stdout = "";
   let stderr = "";
@@ -61,6 +62,7 @@ export async function run(
     env: opts.env ?? {},
     cwd: opts.cwd ?? process.cwd(),
     ...(opts.sleep ? { sleep: opts.sleep } : {}),
+    ...(opts.summaryDeps ? { summaryDeps: opts.summaryDeps } : {}),
   });
   return { code, stdout, stderr };
 }

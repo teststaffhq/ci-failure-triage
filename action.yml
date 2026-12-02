@@ -45,6 +45,30 @@ inputs:
     description: The TestStaff site the run is sent to (https).
     required: false
     default: https://teststaff.com
+  summary-provider:
+    description: "Off unless set. openai-compatible (any server with OpenAI's chat completions API, such as a model server in your network) or anthropic. Adds a short summary by your own model to the comment: the run's redacted prompt (failure patterns and counts) goes from the runner straight to that provider, never to TestStaff."
+    required: false
+    default: ""
+  summary-model:
+    description: The model id. Required for openai-compatible; for anthropic the default is claude-opus-5-5.
+    required: false
+    default: ""
+  summary-api-key:
+    description: The provider's key, from a secret (such as secrets.ANTHROPIC_API_KEY). Optional for openai-compatible. Pull requests from forks get no secrets, so they get no anthropic summary.
+    required: false
+    default: ""
+  summary-base-url:
+    description: "openai-compatible: the API's base URL, such as http://localhost:11434/v1 (required). anthropic: a gateway (optional)."
+    required: false
+    default: ""
+  summary-test-names:
+    description: Also send the failing tests' names to the provider.
+    required: false
+    default: "false"
+  summary-dry-run:
+    description: Log exactly what would be sent to the provider, and send nothing.
+    required: false
+    default: "false"
 
 outputs:
   failed-tests:

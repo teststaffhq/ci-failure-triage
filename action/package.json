@@ -1,6 +1,6 @@
 {
   "name": "ci-failure-triage-action",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "The GitHub Action: built to ../dist/index.js (one esbuild bundle, committed).",
   "license": "Apache-2.0",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@actions/cache": "6.3.0",
     "@actions/core": "3.0.1",
+    "@anthropic-ai/sdk": "1.16.0",
     "@teststaff/ci-failure-triage-core": "workspace:*"
   }
 }

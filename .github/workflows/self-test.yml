@@ -40,6 +40,11 @@ jobs:
             fixtures/playwright/report-shard2.json
           # A manual run on main also adds to the history (pushes to main always do).
           save-history: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'true' || 'auto' }}
+          # The optional model summary as a dry run: the request it would send is logged, nothing is sent.
+          summary-provider: openai-compatible
+          summary-base-url: http://localhost:9/v1
+          summary-model: self-test
+          summary-dry-run: true
       - name: Check its outputs
         env:
           FAILED: ${{ steps.triage.outputs.failed-tests }}

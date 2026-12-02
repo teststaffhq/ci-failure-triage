@@ -14,6 +14,17 @@ import { CLI_BANNED, found } from "./banned";
  */
 
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
+
+/**
+ * The built file without the modules allowed to open a connection (the portal post, the model summary): esbuild
+ * starts each module with a comment naming its source file, so the check covers everything else.
+ */
+function withoutNetworkModules(text: string): string {
+  const parts = text.split(/^(?=\/\/ \S+\.ts$)/m);
+  const allowed = parts.filter((p) => /^\/\/ src\/(?:post\.ts|summary\/\S+\.ts)$/m.test(p.split(/\r?\n/)[0]!));
+  expect(allowed.length, "the summary modules are in the bundle").toBeGreaterThanOrEqual(4);
+  return parts.filter((p) => !allowed.includes(p)).join("");
+}
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 /** The built file without the section esbuild marks `// src/post.ts` (the portal post, the one module allowed to connect). */
@@ -34,9 +45,9 @@ describe("dist", () => {
   });
 
   for (const word of CLI_BANNED) {
-    it(`the built file names no ${word} outside the portal post`, () => {
-      const { rest } = withoutPost(readFileSync(CLI, "utf8"));
-      expect(found(rest, word)).toBe(false);
+    it(`the built file names no ${word} outside the post and summary modules`, () => {
+      const text = withoutNetworkModules(readFileSync(CLI, "utf8"));
+      expect(found(text, word)).toBe(false);
     });
   }
 
@@ -44,6 +55,12 @@ describe("dist", () => {
     const { post } = withoutPost(readFileSync(CLI, "utf8"));
     expect(post).toContain('INGEST_PATH = "/api/ingest/test-runs"');
     expect(CLI_BANNED.filter((w) => found(post, w))).toEqual(["fetch("]);
+  });
+
+  it("loads Anthropic's SDK only by a dynamic import, in the summary module", () => {
+    const text = readFileSync(CLI, "utf8");
+    expect(text.match(/import\(/g)).toEqual(["import("]);
+    expect(text).toContain('import("@anthropic-ai/sdk")');
   });
 
   it("imports only the engine package and Node built-ins", () => {

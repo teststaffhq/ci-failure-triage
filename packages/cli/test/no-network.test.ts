@@ -9,8 +9,8 @@ import { CLI_BANNED, found } from "./banned";
 import { ALL_FIXTURES, fx, run, SCENARIOS, tempDir } from "./helpers";
 
 /**
- * No network unless the user turns it on (the portal post, `post.ts`, with --post-to-teststaff; the model summary,
- * `summary/*.ts`, a later milestone). Two checks: the source names no network API, and a run of `main()` on every fixture, in every
+ * No network unless the user turns it on (the portal post and the model summary, in `post.ts` and `summary/*.ts`
+ * only). Two checks: the source names no network API, and a run of `main()` on every fixture, in every
  * output format and with a history file, with every way Node opens a connection replaced by a function that records
  * the attempt.
  */
@@ -25,7 +25,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Files allowed to open a connection, when their flags are set. */
+/** Files allowed to open a connection, when their flags are set: the portal post and the model summary. */
 const NETWORK_FILES = /^(post\.ts|summary[\\/].+\.ts)$/;
 
 

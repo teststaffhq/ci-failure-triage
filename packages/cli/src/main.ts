@@ -23,15 +23,17 @@ import { readArgs, UsageError, USAGE, type Options } from "./args";
 import { ciCommit, ciRunId, ciRunUrl, type Env } from "./ci-env";
 import { MAX_FOUND_FILES, readInputs, resolveInputs } from "./inputs";
 import { postRun, type Fetch } from "./post";
+import { buildSummaryRequest, dryRunText, hasSomethingToSummarize, requestSummary, summaryMarkdown, summaryText, type SummaryDeps } from "./summary/index";
 import { renderText, safe } from "./text";
 
 /**
- * The command. No network, except `post.ts` when --post-to-teststaff is given: everything else reads files, calls the
- * engine and writes files or standard output. Report text goes only to the user's own terminal or file; messages about the tool's own errors are
- * its own words (a parser's message is never quoted).
+ * The command. No network, except `post.ts` when --post-to-teststaff is given and `summary/` when a --summary-provider
+ * is set: everything else reads files, calls the engine and writes files or standard output. Report text goes only to
+ * the user's own terminal or file (or, as the redacted prompt, to the model the user names); messages about the
+ * tool's own errors are its own words (a parser's message is never quoted).
  */
 
-export const CLI_VERSION = "1.1.0";
+export const CLI_VERSION = "1.2.0";
 
 export interface Io {
   stdout: (text: string) => void;
@@ -41,6 +43,8 @@ export interface Io {
   /** Tests only: the post's fetch and sleep. */
   fetch?: Fetch;
   sleep?: (ms: number) => Promise<void>;
+  /** Tests replace the summary's network calls. */
+  summaryDeps?: SummaryDeps;
 }
 
 export const EXIT = { ok: 0, failOn: 1, usage: 2 } as const;
@@ -81,17 +85,17 @@ async function writeAtomic(path: string, text: string): Promise<void> {
   }
 }
 
-function render(result: Result, opts: Options, suite: string | null, comparison: HistoryComparison | null, posted: boolean): string {
+function render(result: Result, opts: Options, suite: string | null, comparison: HistoryComparison | null, posted: boolean, summaryHost: string | null): string {
   if (opts.prompt) return exportPrompt(result, { includeTestNames: opts.promptTestNames });
   if (opts.format === "markdown") return exportMarkdown(result, { attribution: opts.attribution });
   if (opts.format === "json") return exportJson(result, { attribution: opts.attribution }) + "\n";
-  return renderText(result, { suite, comparison, posted });
+  return renderText(result, { suite, comparison, posted, summaryHost });
 }
 
 export async function main(argv: string[], io: Io): Promise<number> {
   let opts: Options;
   try {
-    opts = readArgs(argv);
+    opts = readArgs(argv, io.env);
   } catch (e) {
     if (!(e instanceof UsageError)) throw e;
     io.stderr(`ci-failure-triage: ${e.message}\nRun ci-failure-triage --help for the options.\n`);
@@ -188,7 +192,23 @@ export async function main(argv: string[], io: Io): Promise<number> {
   }
 
   // Output.
-  const text = render(result, opts, suite, comparison, posted);
+  // The optional summary by the user's model: added after the report, or (dry run) the request printed after it.
+  const built = opts.summary && hasSomethingToSummarize(result) ? buildSummaryRequest(result, opts.summary, "SUMMARY_API_KEY", io.env) : null;
+  if (opts.summary && !built) io.stderr("note: no test failed or flaked, so no summary was requested.\n");
+  if (built && !built.ok) io.stderr(`warning: summary: ${built.warning} No summary was requested.\n`);
+  const summaryReq = built?.ok ? built.request : null;
+  const sending = opts.summary !== null && summaryReq !== null && !opts.summary.dryRun;
+  let text = render(result, opts, suite, comparison, posted, sending ? summaryReq.host : null);
+  let dryRun: string | null = null;
+  if (opts.summary && summaryReq) {
+    if (opts.summary.dryRun) dryRun = dryRunText(summaryReq, opts.summary);
+    else {
+      io.stderr(`Sending ${summaryReq.body.length} characters to ${summaryReq.host} for the summary.\n`);
+      const out = await requestSummary(summaryReq, opts.summary, io.summaryDeps);
+      if (out.ok) text += "\n" + (opts.format === "markdown" ? summaryMarkdown(out.text, opts.summary) : summaryText(out.text, opts.summary));
+      else io.stderr(`warning: summary: ${out.warning}\n`);
+    }
+  }
   if (outPath) {
     try {
       await writeAtomic(outPath, text);
@@ -196,6 +216,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       return usage(`The output file ${opts.out} could not be written.`);
     }
   } else io.stdout(text);
+  if (dryRun) io.stdout(`\n${dryRun}`);
 
   // Exit code.
   if (opts.failOn === "failures" && (result.summary.failed_tests > 0 || result.runs.some((r) => r.didNotStart))) return EXIT.failOn;

@@ -4,7 +4,7 @@
 // CLI brings the engine and nothing else, and its command runs on a fixture.
 // Usage: node scripts/pack-smoke.mjs   (after `pnpm install`; CI runs it after the build)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,7 +71,10 @@ console.log(\`engine \${ENGINE_VERSION}: \${result.headline}\`);
   npm(["install", "--ignore-scripts", "--no-audit", "--no-fund", join(work, tarball), join(cliPack, cliTarball)], user);
   const cliTree = JSON.parse(npm(["ls", "--all", "--omit=dev", "--json"], user));
   const top = Object.keys(cliTree.dependencies ?? {}).sort();
-  const below = Object.values(cliTree.dependencies ?? {}).flatMap((d) => Object.keys(d.dependencies ?? {}));
+  // npm lists an optional peer that is not installed as an empty entry (Anthropic's SDK, for the summary's anthropic
+  // provider): only installed packages count, and the SDK must not be one of them.
+  const below = Object.values(cliTree.dependencies ?? {}).flatMap((d) => Object.entries(d.dependencies ?? {}).filter(([, v]) => v.version).map(([k]) => k));
+  if (existsSync(join(user, "node_modules", "@anthropic-ai"))) throw new Error("the optional Anthropic SDK was installed");
   if (top.join() !== "@teststaff/ci-failure-triage,@teststaff/ci-failure-triage-core" || below.some((d) => d !== "@teststaff/ci-failure-triage-core")) {
     throw new Error(`expected the CLI and the engine only, got ${JSON.stringify(cliTree.dependencies)}`);
   }
