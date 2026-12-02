@@ -64,6 +64,21 @@ The file holds **hashes only**: each test's key and status, each failed cause's 
 the run id. No test names, messages, files or paths. The commit and run id come from `--commit` and `--run-id`, else
 from the CI's variables (GitHub Actions, GitLab, Azure Pipelines, CircleCI, Buildkite, Bitbucket, Travis, Jenkins).
 
+## Post to your TestStaff portal (optional)
+
+TestStaff clients can send each run to their portal's Test Runs page:
+
+```sh
+TESTSTAFF_API_KEY=tsk_… ci-failure-triage --post-to-teststaff --suite e2e test-results/
+```
+
+It sends the run's counts, duration, commit and a link to the CI run, and each test's name, file, status, retries and
+duration: **never failure messages, stacks or groups**. The key comes from `TESTSTAFF_API_KEY` only (never from an
+argument) and is never printed; it goes only to `--teststaff-url` (default `https://teststaff.com`; https, or http on
+`localhost`), never through a redirect. Over 2,000 tests or 250 KB, the counts go alone (report each shard on its own).
+A failed post prints a warning and **never changes the exit code**. Without `--post-to-teststaff` the tool makes no
+network request.
+
 ## Exit codes
 
 | Code | When |
@@ -78,7 +93,7 @@ from the CI's variables (GitHub Actions, GitLab, Azure Pipelines, CircleCI, Buil
 
 The source and the tests behind each claim are at
 [github.com/teststaffhq/ci-failure-triage](https://github.com/teststaffhq/ci-failure-triage): no network code
-(`packages/cli/test/no-network.test.ts` greps the source and runs every fixture with Node's network functions
+outside the optional portal post (`packages/cli/test/no-network.test.ts` greps the source and runs every fixture with Node's network functions
 replaced by traps), Markdown and JSON equal to the engine's exports (`cli.test.ts`, `dist.test.ts`), history files
 with hashes only (`packages/core/test/history.test.ts`). Every release is published from that repository's release
 workflow with npm provenance. The engine is

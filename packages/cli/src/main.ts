@@ -20,23 +20,27 @@ import {
 } from "@teststaff/ci-failure-triage-core";
 
 import { readArgs, UsageError, USAGE, type Options } from "./args";
-import { ciCommit, ciRunId, type Env } from "./ci-env";
+import { ciCommit, ciRunId, ciRunUrl, type Env } from "./ci-env";
 import { MAX_FOUND_FILES, readInputs, resolveInputs } from "./inputs";
+import { postRun, type Fetch } from "./post";
 import { renderText, safe } from "./text";
 
 /**
- * The command. No network: this module and everything it imports read files, call the engine and write files or
- * standard output. Report text goes only to the user's own terminal or file; messages about the tool's own errors are
+ * The command. No network, except `post.ts` when --post-to-teststaff is given: everything else reads files, calls the
+ * engine and writes files or standard output. Report text goes only to the user's own terminal or file; messages about the tool's own errors are
  * its own words (a parser's message is never quoted).
  */
 
-export const CLI_VERSION = "1.0.0";
+export const CLI_VERSION = "1.1.0";
 
 export interface Io {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
   env: Env;
   cwd: string;
+  /** Tests only: the post's fetch and sleep. */
+  fetch?: Fetch;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export const EXIT = { ok: 0, failOn: 1, usage: 2 } as const;
@@ -81,7 +85,7 @@ function render(result: Result, opts: Options, suite: string | null, comparison:
   if (opts.prompt) return exportPrompt(result, { includeTestNames: opts.promptTestNames });
   if (opts.format === "markdown") return exportMarkdown(result, { attribution: opts.attribution });
   if (opts.format === "json") return exportJson(result, { attribution: opts.attribution }) + "\n";
-  return renderText(result, { suite, comparison });
+  return renderText(result, { suite, comparison, posting: opts.postToTestStaff });
 }
 
 export async function main(argv: string[], io: Io): Promise<number> {
@@ -163,6 +167,28 @@ export async function main(argv: string[], io: Io): Promise<number> {
       return usage(`The output file ${opts.out} could not be written.`);
     }
   } else io.stdout(text);
+
+  // The portal post (only when asked): a failure is a warning, never an exit code.
+  if (opts.postToTestStaff) {
+    const key = io.env["TESTSTAFF_API_KEY"]?.trim() ?? "";
+    if (!key) io.stderr("warning: --post-to-teststaff: TESTSTAFF_API_KEY is not set; nothing was sent.\n");
+    else {
+      const latest = result.runs[result.runs.length - 1]!;
+      await postRun({
+        result,
+        suite: suite ?? "tests",
+        commit: opts.commit ?? ciCommit(io.env),
+        runUrl: ciRunUrl(io.env),
+        runId: opts.runId ?? ciRunId(io.env) ?? latest.id,
+        key,
+        base: opts.teststaffUrl,
+        warn: (m) => io.stderr(`warning: ${m}\n`),
+        info: (m) => io.stderr(`${m}\n`),
+        ...(io.fetch ? { fetch: io.fetch } : {}),
+        ...(io.sleep ? { sleep: io.sleep } : {}),
+      });
+    }
+  }
 
   // Exit code.
   if (opts.failOn === "failures" && (result.summary.failed_tests > 0 || result.runs.some((r) => r.didNotStart))) return EXIT.failOn;

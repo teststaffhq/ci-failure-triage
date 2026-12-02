@@ -16,6 +16,14 @@ import { CLI_BANNED, found } from "./banned";
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
+/** The built file without the section esbuild marks `// src/post.ts` (the portal post, the one module allowed to connect). */
+function withoutPost(text: string): { rest: string; post: string } {
+  const start = text.indexOf("\n// src/post.ts\n");
+  if (start < 0) return { rest: text, post: "" };
+  const end = text.indexOf("\n// src/", start + 1);
+  return { rest: text.slice(0, start) + text.slice(end), post: text.slice(start, end) };
+}
+
 describe("dist", () => {
   it("is built, one file, starting with the shebang", () => {
     expect(existsSync(CLI), "run `pnpm build` first").toBe(true);
@@ -24,11 +32,17 @@ describe("dist", () => {
   });
 
   for (const word of CLI_BANNED) {
-    it(`the built file names no ${word}`, () => {
-      const text = readFileSync(CLI, "utf8");
-      expect(found(text, word)).toBe(false);
+    it(`the built file names no ${word} outside the portal post`, () => {
+      const { rest } = withoutPost(readFileSync(CLI, "utf8"));
+      expect(found(rest, word)).toBe(false);
     });
   }
+
+  it("the portal post's section is there, and fetch is the only network API it names", () => {
+    const { post } = withoutPost(readFileSync(CLI, "utf8"));
+    expect(post).toContain('INGEST_PATH = "/api/ingest/test-runs"');
+    expect(CLI_BANNED.filter((w) => found(post, w))).toEqual(["fetch("]);
+  });
 
   it("imports only the engine package and Node built-ins", () => {
     const text = readFileSync(CLI, "utf8");

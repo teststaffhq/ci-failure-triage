@@ -61,3 +61,24 @@ export function ciRunId(env: Env): string | null {
     pick(env["BUILD_TAG"]) // Jenkins
   );
 }
+
+/** A link to the CI run (GitHub Actions, GitLab, CircleCI, Buildkite, Azure Pipelines), or null. Only https is used. */
+export function ciRunUrl(env: Env): string | null {
+  const server = env["GITHUB_SERVER_URL"]?.trim();
+  const repo = env["GITHUB_REPOSITORY"]?.trim();
+  const runId = env["GITHUB_RUN_ID"]?.trim();
+  const candidates = [
+    server && repo && runId && /^[0-9]+$/.test(runId) && /^[\w.-]+\/[\w.-]+$/.test(repo) ? `${server.replace(/\/+$/, "")}/${repo}/actions/runs/${runId}` : null,
+    env["CI_JOB_URL"], // GitLab
+    env["CIRCLE_BUILD_URL"],
+    env["BUILDKITE_BUILD_URL"],
+    env["SYSTEM_COLLECTIONURI"] && env["SYSTEM_TEAMPROJECT"] && env["BUILD_BUILDID"] && /^[0-9]+$/.test(env["BUILD_BUILDID"])
+      ? `${env["SYSTEM_COLLECTIONURI"].replace(/\/+$/, "")}/${encodeURIComponent(env["SYSTEM_TEAMPROJECT"])}/_build/results?buildId=${env["BUILD_BUILDID"]}`
+      : null, // Azure Pipelines
+  ];
+  for (const c of candidates) {
+    const v = c?.trim();
+    if (v && v.length <= 500 && /^https:\/\/\S+$/.test(v)) return v;
+  }
+  return null;
+}

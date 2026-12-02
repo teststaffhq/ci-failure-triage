@@ -58,6 +58,8 @@ function helperOf(result: Result, c: Cluster): string | null {
 export interface TextOptions {
   suite: string | null;
   comparison: HistoryComparison | null;
+  /** --post-to-teststaff: the footer says what is sent. */
+  posting?: boolean;
 }
 
 export function renderText(result: Result, options: TextOptions): string {
@@ -141,6 +143,10 @@ export function renderText(result: Result, options: TextOptions): string {
     for (const n of notes) out.push(`  ${safe(n, 400)}`);
     out.push("");
   }
-  out.push("Fixed rules, no AI. Nothing left this machine.");
+  out.push(
+    options.posting
+      ? "Fixed rules, no AI. The run's counts and test results go to your TestStaff portal; nothing else leaves this machine."
+      : "Fixed rules, no AI. Nothing left this machine.",
+  );
   return out.join("\n") + "\n";
 }

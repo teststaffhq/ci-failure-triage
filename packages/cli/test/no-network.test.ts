@@ -9,8 +9,8 @@ import { CLI_BANNED, found } from "./banned";
 import { ALL_FIXTURES, fx, run, SCENARIOS, tempDir } from "./helpers";
 
 /**
- * No network unless the user turns it on (the portal post and the model summary, later milestones, in `post.ts` and
- * `summary/*.ts` only). Two checks: the source names no network API, and a run of `main()` on every fixture, in every
+ * No network unless the user turns it on (the portal post, `post.ts`, with --post-to-teststaff; the model summary,
+ * `summary/*.ts`, a later milestone). Two checks: the source names no network API, and a run of `main()` on every fixture, in every
  * output format and with a history file, with every way Node opens a connection replaced by a function that records
  * the attempt.
  */
@@ -25,7 +25,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Files allowed to open a connection, when their flags are set (none exist yet). */
+/** Files allowed to open a connection, when their flags are set. */
 const NETWORK_FILES = /^(post\.ts|summary[\\/].+\.ts)$/;
 
 
@@ -106,6 +106,9 @@ describe("zero network requests on every fixture", () => {
       ALL_FIXTURES.forEach((f, i) => copyFileSync(fx(f), join(t.dir, "all", `${i}-${f.split("/").pop()}`)));
       expect((await run(["--out", join(t.dir, "out.md"), "--format", "markdown", join(t.dir, "all")])).code).toBe(0);
       expect((await run([`${t.dir.replace(/\\/g, "/")}/all/**/*.xml`])).code).toBe(0);
+      // Asked to post, but without a key (or with one that is not TestStaff's): still nothing leaves.
+      expect((await run(["--post-to-teststaff", fx(ALL_FIXTURES[0]!)], { env: {} })).code).toBe(0);
+      expect((await run(["--post-to-teststaff", fx(ALL_FIXTURES[0]!)], { env: { TESTSTAFF_API_KEY: "not-a-key" } })).code).toBe(0);
     } finally {
       t.done();
     }

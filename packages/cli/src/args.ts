@@ -1,5 +1,7 @@
 import { parseArgs } from "node:util";
 
+import { TESTSTAFF_URL, teststaffBase } from "./post";
+
 /** Command-line arguments, read with `node:util` parseArgs (no library). */
 
 export type Format = "text" | "markdown" | "json";
@@ -22,6 +24,9 @@ export interface Options {
   attribution: boolean;
   prompt: boolean;
   promptTestNames: boolean;
+  postToTestStaff: boolean;
+  /** --teststaff-url, checked (https, or http on this machine). */
+  teststaffUrl: URL;
   help: boolean;
   version: boolean;
 }
@@ -56,11 +61,15 @@ Options:
   --no-attribution              Leave the attribution line out of Markdown and JSON.
   --prompt                      Print a redacted prompt (patterns and counts) to paste into your own assistant.
   --prompt-test-names           Include test names in the prompt.
+  --post-to-teststaff           Send the run's counts and each test's result (name, file, status, retries,
+                                duration; never messages or stacks) to your TestStaff portal. The key is read
+                                from TESTSTAFF_API_KEY only. A failed post warns and keeps the exit code.
+  --teststaff-url <url>         The TestStaff site (default ${TESTSTAFF_URL}).
   -h, --help                    Show this help.
   -v, --version                 Show the version.
 
 Exit codes: 0 the analysis ran (whatever the tests did), 1 the --fail-on condition, 2 a usage error or
-nothing readable. No network requests. Fixed rules, no AI.
+nothing readable. No network requests unless --post-to-teststaff. Fixed rules, no AI.
 `;
 
 function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -91,6 +100,8 @@ export function readArgs(argv: string[]): Options {
         "no-attribution": { type: "boolean", default: false },
         prompt: { type: "boolean", default: false },
         "prompt-test-names": { type: "boolean", default: false },
+        "post-to-teststaff": { type: "boolean", default: false },
+        "teststaff-url": { type: "string" },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "v", default: false },
       },
@@ -119,6 +130,9 @@ export function readArgs(argv: string[]): Options {
   const suite = v.suite ?? null;
   if (suite !== null && !suite.trim()) throw new UsageError("--suite must not be empty.");
 
+  const teststaffUrl = teststaffBase(v["teststaff-url"] ?? TESTSTAFF_URL);
+  if (!teststaffUrl) throw new UsageError("--teststaff-url must be an https address (http only for localhost).");
+
   const opts: Options = {
     paths: parsed.positionals,
     format: format ?? "text",
@@ -135,6 +149,8 @@ export function readArgs(argv: string[]): Options {
     attribution: v["no-attribution"] !== true,
     prompt: v.prompt === true,
     promptTestNames: v["prompt-test-names"] === true,
+    postToTestStaff: v["post-to-teststaff"] === true,
+    teststaffUrl,
     help: v.help === true,
     version: v.version === true,
   };
@@ -142,6 +158,7 @@ export function readArgs(argv: string[]): Options {
   if (!opts.paths.length) throw new UsageError("Name at least one report file, directory or pattern.");
   if (opts.prompt && opts.formatGiven) throw new UsageError("--prompt prints the prompt; leave --format out.");
   if (opts.promptTestNames && !opts.prompt) throw new UsageError("--prompt-test-names needs --prompt.");
+  if (v["teststaff-url"] !== undefined && !opts.postToTestStaff) throw new UsageError("--teststaff-url needs --post-to-teststaff.");
   if (opts.failOn === "new-groups" && !opts.history) throw new UsageError("--fail-on new-groups needs --history <file>.");
   if (!opts.history && (v["history-runs"] !== undefined || v["no-history-write"] === true)) {
     throw new UsageError("--history-runs and --no-history-write need --history <file>.");

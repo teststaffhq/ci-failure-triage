@@ -72724,7 +72724,9 @@ function renderText(result, options) {
     for (const n of notes) out.push(`  ${safe(n, 400)}`);
     out.push("");
   }
-  out.push("Fixed rules, no AI. Nothing left this machine.");
+  out.push(
+    options.posting ? "Fixed rules, no AI. The run's counts and test results go to your TestStaff portal; nothing else leaves this machine." : "Fixed rules, no AI. Nothing left this machine."
+  );
   return out.join("\n") + "\n";
 }
 

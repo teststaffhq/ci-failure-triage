@@ -107,7 +107,8 @@ npx @teststaff/ci-failure-triage --history .triage/e2e.json --suite e2e --fail-o
 ```
 
 Files, directories and quoted patterns; text, Markdown, JSON or a redacted prompt; a history file of hashes that
-marks new failure groups and flaky tests across runs; `--fail-on`; no network requests. Options and exit codes:
+marks new failure groups and flaky tests across runs; `--fail-on`; no network requests unless you add
+`--post-to-teststaff` (TestStaff clients: the run's counts and per-test results to their portal). Options and exit codes:
 [`packages/cli`](packages/cli).
 
 ## Use the engine
@@ -163,7 +164,7 @@ the tests in [`packages/core/test`](packages/core/test) pin the output for each 
 
 | Claim | Where |
 |---|---|
-| No network code in the command line tool, and zero requests on every fixture | [`packages/cli/test/no-network.test.ts`](packages/cli/test/no-network.test.ts): a source grep, and every fixture run with Node's network functions replaced by traps |
+| No network code in the command line tool outside the optional portal post (`post.ts`), and zero requests on every fixture without it | [`packages/cli/test/no-network.test.ts`](packages/cli/test/no-network.test.ts): a source grep, and every fixture run with Node's network functions replaced by traps |
 | The CLI's Markdown and JSON equal the tool page's exports | [`cli.test.ts`](packages/cli/test/cli.test.ts), [`packages/cli/test/dist.test.ts`](packages/cli/test/dist.test.ts) |
 | No network, storage or DOM API in the engine | [`no-network.test.ts`](packages/core/test/no-network.test.ts) on the source, [`dist.test.ts`](packages/core/test/dist.test.ts) on the files npm ships |
 | Zero dependencies (the CLI: the engine only, pinned exactly), no install scripts | [`package.test.ts`](packages/core/test/package.test.ts), [`packages/cli/test/package.test.ts`](packages/cli/test/package.test.ts), and CI installs the packed tarballs into empty projects ([`pack-smoke.mjs`](scripts/pack-smoke.mjs)) |

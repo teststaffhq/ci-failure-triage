@@ -49,7 +49,10 @@ export interface RunResult {
   stderr: string;
 }
 
-export async function run(argv: string[], opts: { cwd?: string; env?: Record<string, string | undefined> } = {}): Promise<RunResult> {
+export async function run(
+  argv: string[],
+  opts: { cwd?: string; env?: Record<string, string | undefined>; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<RunResult> {
   let stdout = "";
   let stderr = "";
   const code = await main(argv, {
@@ -57,6 +60,7 @@ export async function run(argv: string[], opts: { cwd?: string; env?: Record<str
     stderr: (t) => (stderr += t),
     env: opts.env ?? {},
     cwd: opts.cwd ?? process.cwd(),
+    ...(opts.sleep ? { sleep: opts.sleep } : {}),
   });
   return { code, stdout, stderr };
 }
