@@ -90,7 +90,8 @@ describe("dist", () => {
       const json = execFileSync(process.execPath, [CLI, "--format", "json", ...paths], { encoding: "utf8" });
       expect(json).toBe(exportJson(result) + "\n");
     }
-  });
+    // Two Node processes per scenario: past vitest's default 5 s on a slow machine.
+  }, 30_000);
 
   it("sets the exit code", () => {
     expect(spawnSync(process.execPath, [CLI, "--fail-on", "failures", fx("junit/pytest.xml")]).status).toBe(1);

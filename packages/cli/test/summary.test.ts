@@ -413,7 +413,7 @@ describe("the answer is data", () => {
     "x".repeat(SUMMARY_MAX_CHARS),
   ].join("\n");
 
-  it("the fences are exactly the engine's (copied: the engine 1.2.0 does not export them)", () => {
+  it("the fences are exactly the engine's (copied: the engine does not export them, up to 1.3.0 at least)", () => {
     const ticks = (n: number) => "`".repeat(n);
     const nl = String.fromCharCode(10);
     const inputs = ["", "plain", "`a`", " lead", `${ticks(3)}js${nl}x${nl}${ticks(3)}`, ticks(40), ticks(41), ticks(80), ticks(255), ticks(300), `a${ticks(100)}b${ticks(7)}c`, `line${nl}break`, "@octocat [x](https://e.example)"];

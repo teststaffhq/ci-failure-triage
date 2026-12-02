@@ -1,6 +1,6 @@
 /**
  * The engine's code span and code block (packages/core/src/export.ts), copied so the CLI keeps the engine as an
- * import of its npm package (the engine 1.2.0 does not export them). `summary.test.ts` checks that both give exactly
+ * import of its npm package (the engine does not export them, up to 1.3.0 at least). `summary.test.ts` checks that both give exactly
  * the engine's output on hostile inputs, so the summary is escaped as the comment is: GitHub ends a code span fence at
  * 80 backticks and a code block fence at 255, so runs of more than 40 backticks are split with a zero-width space.
  */
