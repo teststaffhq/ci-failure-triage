@@ -61,6 +61,8 @@ export interface Deps {
   cache: Cache;
   /** GitHub's API (the comment) and, with `teststaff-api-key`, TestStaff's ingest endpoint. */
   fetch: Fetch;
+  /** Masks a value in the rest of the job's log (`core.setSecret`). */
+  setSecret(value: string): void;
   /** Tests only: the portal post's wait before its one retry. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -128,6 +130,8 @@ export async function run(d: Deps): Promise<RunReport> {
     d.setFailed(e.message);
     return report;
   }
+  // A key passed some other way than a secret is masked too.
+  if (inputs.teststaffKey) d.setSecret(inputs.teststaffKey);
   const env = d.env;
   const workspace = env["GITHUB_WORKSPACE"] || process.cwd();
   const event = await readEvent(env);
@@ -208,6 +212,7 @@ export async function run(d: Deps): Promise<RunReport> {
     // whether the run was sent. A failure is a warning: never the step's result.
     if (inputs.teststaffKey !== "") {
       const outcome = await postRun({
+        keyName: 'The input "teststaff-api-key"',
         result,
         suite,
         commit,
@@ -223,7 +228,7 @@ export async function run(d: Deps): Promise<RunReport> {
       report.posted = outcome.ok;
     }
     const portalPost = report.posted === true;
-    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost }));
+    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost, footer: "action" }));
 
     // Job summary: the comparison with larger caps, then the full Markdown export.
     const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });

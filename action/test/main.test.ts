@@ -271,7 +271,8 @@ describe("the TestStaff portal post (teststaff-api-key)", () => {
     expect(repo.on(7)[0]!.body).toContain("sent to your TestStaff portal");
     expect(r.summary).toContain("sent to your TestStaff portal");
     expect(r.infos.join("\n")).toContain("Sent the run to TestStaff (teststaff.test).");
-    expect(r.infos.join("\n")).toContain("were sent to your TestStaff portal; nothing else left this machine.");
+    expect(r.infos).toContain("Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal.");
+    expect(r.secrets).toEqual([KEY]);
     const everything = [repo.on(7)[0]!.body, r.summary, ...r.infos, ...r.warnings].join("\n");
     expect(everything).not.toContain(KEY);
     // GitHub never gets the TestStaff key, TestStaff never gets the GitHub token.
@@ -312,6 +313,28 @@ describe("the TestStaff portal post (teststaff-api-key)", () => {
     const r = await job(repo, { event: "push", inputs: posting, files: { "reports/r.json": ctrf(cleanPr) } });
     expect(r.report.posted).toBe(true);
     expect(repo.ingested[0]!.body).toMatchObject({ passed: 3, failed: 0, commit_sha: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+  });
+
+  it("a key that is not a TestStaff key (or only spaces): a warning naming the input, nothing sent", async () => {
+    for (const key of ["ghp_abcdefghijklmnopqrstuvwxyz0123456789", "   "]) {
+      const repo = new Repo();
+      const r = await job(repo, { inputs: { ...posting, "teststaff-api-key": key }, files: { "reports/r.json": ctrf(failingPr) } });
+      expect(repo.ingested).toEqual([]);
+      expect(r.failed).toBeNull();
+      expect(repo.on(7)[0]!.body).toContain("nothing was sent to TestStaff");
+      if (key.trim()) {
+        expect(r.report.posted).toBe(false);
+        expect(r.warnings.join("\n")).toContain('The input "teststaff-api-key" does not look like a TestStaff key');
+        expect(r.warnings.join("\n")).not.toContain("ghp_abc");
+      } else expect(r.report.posted).toBeNull();
+    }
+  });
+
+  it("without a key, teststaff-url is not checked (the post is off)", async () => {
+    const repo = new Repo();
+    const r = await job(repo, { inputs: { ...inputs, "teststaff-url": "http://teststaff.test" }, files: { "reports/r.json": ctrf(failingPr) } });
+    expect(r.failed).toBeNull();
+    expect(r.report.posted).toBeNull();
   });
 
   it("an http teststaff-url is a setup error; nothing is read or sent", async () => {

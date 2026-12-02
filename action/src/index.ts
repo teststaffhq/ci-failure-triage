@@ -16,6 +16,7 @@ run({
   warning: (m) => core.warning(m),
   setOutput: (name, value) => core.setOutput(name, value),
   setFailed: (m) => core.setFailed(m),
+  setSecret: (v) => core.setSecret(v),
   writeSummary: async (md) => {
     await core.summary.addRaw(md, true).write();
   },

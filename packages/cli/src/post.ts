@@ -50,6 +50,8 @@ export interface PostRequest {
   runId: string;
   /** From the environment only (`TESTSTAFF_API_KEY`). */
   key: string;
+  /** How the warnings name where the key came from (default "TESTSTAFF_API_KEY"). */
+  keyName?: string;
   /** `teststaffBase(…)` of `--teststaff-url` / `teststaff-url`. */
   base: URL;
   warn: (message: string) => void;
@@ -116,7 +118,7 @@ async function post(req: PostRequest): Promise<PostOutcome> {
     req.warn(`${message} The run was not sent to TestStaff; the exit code is unchanged.`);
     return { ok: false };
   };
-  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail("TESTSTAFF_API_KEY does not look like a TestStaff key (tsk_…): check the secret.");
+  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail(`${req.keyName ?? "TESTSTAFF_API_KEY"} does not look like a TestStaff key (tsk_…): check the secret.`);
 
   const payload = ingestBody(req.result, { suite: req.suite, commit: req.commit, runUrl: req.runUrl });
   if (payload.otherRuns) req.warn(`${payload.otherRuns + 1} runs were read; TestStaff gets the latest one (--runs single reads all as one).`);

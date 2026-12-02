@@ -64,9 +64,11 @@ jobs:
                 res.writeHead(201, { "content-type": "application/json" });
                 res.end("{\"id\":\"self-test\"}");
               });
-            }).listen(8787, "127.0.0.1");
+            }).listen(8787, "127.0.0.1", () => fs.writeFileSync(process.env.RUNNER_TEMP + "/ingest-ready", ""));
           ' &
-          sleep 1
+          for i in $(seq 1 50); do test -f "$RUNNER_TEMP/ingest-ready" && exit 0; sleep 0.2; done
+          echo "The stand-in endpoint did not start." >&2
+          exit 1
       - name: Run the Action with the portal post
         uses: ./
         with:

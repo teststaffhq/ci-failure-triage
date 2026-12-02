@@ -119,6 +119,7 @@ export interface JobResult {
   infos: string[];
   summary: string;
   workspace: string;
+  secrets: string[];
 }
 
 export function tempDir(prefix = "cft-action-"): string {
@@ -154,7 +155,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     GITHUB_API_URL: "https://api.github.com",
     ...(j.cacheMode ? { ACTIONS_CACHE_MODE: j.cacheMode } : {}),
   };
-  const out: JobResult = { report: { comment: null, historySaved: false, posted: null }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace };
+  const out: JobResult = { report: { comment: null, historySaved: false, posted: null }, outputs: {}, failed: null, warnings: [], infos: [], summary: "", workspace, secrets: [] };
   const inputs: Record<string, string> = { "github-token": "ghs_test_token", ...j.inputs };
   const deps: Deps = {
     getInput: (name) => inputs[name] ?? "",
@@ -163,6 +164,7 @@ export async function job(repo: Repo, j: Job): Promise<JobResult> {
     warning: (m) => out.warnings.push(m),
     setOutput: (name, value) => (out.outputs[name] = value),
     setFailed: (m) => (out.failed = m),
+    setSecret: (v) => out.secrets.push(v),
     writeSummary: async (md) => {
       out.summary += md;
     },

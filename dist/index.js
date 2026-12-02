@@ -72788,7 +72788,7 @@ async function post(req) {
     req.warn(`${message} The run was not sent to TestStaff; the exit code is unchanged.`);
     return { ok: false };
   };
-  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail("TESTSTAFF_API_KEY does not look like a TestStaff key (tsk_\u2026): check the secret.");
+  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail(`${req.keyName ?? "TESTSTAFF_API_KEY"} does not look like a TestStaff key (tsk_\u2026): check the secret.`);
   const payload = ingestBody(req.result, { suite: req.suite, commit: req.commit, runUrl: req.runUrl });
   if (payload.otherRuns) req.warn(`${payload.otherRuns + 1} runs were read; TestStaff gets the latest one (--runs single reads all as one).`);
   if (payload.merged) {
@@ -72965,9 +72965,11 @@ function renderText(result, options) {
     for (const n of notes) out.push(`  ${safe(n, 400)}`);
     out.push("");
   }
-  out.push(
-    options.posted ? "Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine." : "Fixed rules, no AI. Nothing left this machine."
-  );
+  if (options.footer === "action") out.push(`Fixed rules, no AI.${options.posted ? " The run's counts and test results were sent to your TestStaff portal." : ""}`);
+  else
+    out.push(
+      options.posted ? "Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine." : "Fixed rules, no AI. Nothing left this machine."
+    );
   return out.join("\n") + "\n";
 }
 
@@ -73084,7 +73086,8 @@ function readActionInputs(get) {
   const runsText = get("history-runs").trim() || "20";
   const historyRuns = /^\d+$/.test(runsText) ? Number(runsText) : NaN;
   if (!(historyRuns >= 5 && historyRuns <= 50)) throw new InputError('The input "history-runs" must be a whole number from 5 to 50.');
-  const teststaffUrl = teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL);
+  const teststaffKey = get("teststaff-api-key").trim();
+  const teststaffUrl = teststaffKey ? teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL) : new URL(TESTSTAFF_URL);
   if (!teststaffUrl) throw new InputError('The input "teststaff-url" must be an https address.');
   return {
     reports,
@@ -73095,7 +73098,7 @@ function readActionInputs(get) {
     saveHistory: oneOf("save-history", get("save-history"), ["auto", "true", "false"], "auto"),
     attribution: bool("attribution", get("attribution"), true),
     failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"], "never"),
-    teststaffKey: get("teststaff-api-key").trim(),
+    teststaffKey,
     teststaffUrl
   };
 }
@@ -73142,6 +73145,7 @@ async function run(d) {
     d.setFailed(e.message);
     return report;
   }
+  if (inputs.teststaffKey) d.setSecret(inputs.teststaffKey);
   const env = d.env;
   const workspace = env["GITHUB_WORKSPACE"] || process.cwd();
   const event = await readEvent(env);
@@ -73213,6 +73217,7 @@ ${msg}
     const runUrl2 = server && repo && env["GITHUB_RUN_ID"] ? `${server}/${repo}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
     if (inputs.teststaffKey !== "") {
       const outcome = await postRun({
+        keyName: 'The input "teststaff-api-key"',
         result,
         suite,
         commit: commit2,
@@ -73228,7 +73233,7 @@ ${msg}
       report.posted = outcome.ok;
     }
     const portalPost = report.posted === true;
-    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost }));
+    logReport(d, renderText(result, { suite, comparison: cmp, posted: portalPost, footer: "action" }));
     const top = exportComment(result, cmp, { suite, attribution: inputs.attribution, branch, event: kind, runUrl: null, portalPost, maxGroups: 100, maxFlaky: 100, maxEvidence: 10, maxChars: SUMMARY_TOP_CHARS });
     const full = exportMarkdown(result, { attribution: false, maxGroups: result.clusters.length });
     const tooLarge = "The full report is too large for the job summary: it is in the file the `report-json` output names.";
@@ -73324,6 +73329,7 @@ run({
   warning: (m) => warning(m),
   setOutput: (name, value) => setOutput(name, value),
   setFailed: (m) => setFailed(m),
+  setSecret: (v) => setSecret(v),
   writeSummary: async (md) => {
     await summary.addRaw(md, true).write();
   },

@@ -22,7 +22,7 @@ export interface ActionInputs {
   failOn: FailOn;
   /** The TestStaff portal key (a repository secret); "" leaves the portal post off. */
   teststaffKey: string;
-  /** The TestStaff site: https (http on localhost only). */
+  /** The TestStaff site: https (http on localhost only); checked only when a key is set. */
   teststaffUrl: URL;
 }
 
@@ -53,7 +53,8 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
   const runsText = get("history-runs").trim() || "20";
   const historyRuns = /^\d+$/.test(runsText) ? Number(runsText) : NaN;
   if (!(historyRuns >= 5 && historyRuns <= 50)) throw new InputError('The input "history-runs" must be a whole number from 5 to 50.');
-  const teststaffUrl = teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL);
+  const teststaffKey = get("teststaff-api-key").trim();
+  const teststaffUrl = teststaffKey ? teststaffBase(get("teststaff-url").trim() || TESTSTAFF_URL) : new URL(TESTSTAFF_URL);
   if (!teststaffUrl) throw new InputError('The input "teststaff-url" must be an https address.');
   return {
     reports,
@@ -64,7 +65,7 @@ export function readActionInputs(get: (name: string) => string): ActionInputs {
     saveHistory: oneOf("save-history", get("save-history"), ["auto", "true", "false"] as const, "auto"),
     attribution: bool("attribution", get("attribution"), true),
     failOn: oneOf("fail-on", get("fail-on"), ["never", "new-groups", "failures"] as const, "never"),
-    teststaffKey: get("teststaff-api-key").trim(),
+    teststaffKey,
     teststaffUrl,
   };
 }

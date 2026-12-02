@@ -60,6 +60,8 @@ export interface TextOptions {
   comparison: HistoryComparison | null;
   /** The run was sent to the TestStaff portal: the footer says what went. */
   posted?: boolean;
+  /** "action": the GitHub Action's log, where the comment and the cache also leave the runner. */
+  footer?: "cli" | "action";
 }
 
 export function renderText(result: Result, options: TextOptions): string {
@@ -143,8 +145,10 @@ export function renderText(result: Result, options: TextOptions): string {
     for (const n of notes) out.push(`  ${safe(n, 400)}`);
     out.push("");
   }
-  out.push(
-    options.posted
+  if (options.footer === "action") out.push(`Fixed rules, no AI.${options.posted ? " The run's counts and test results were sent to your TestStaff portal." : ""}`);
+  else
+    out.push(
+      options.posted
       ? "Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine."
       : "Fixed rules, no AI. Nothing left this machine.",
   );
