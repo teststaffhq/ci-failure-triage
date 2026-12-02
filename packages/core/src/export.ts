@@ -105,9 +105,12 @@ export interface MarkdownOptions {
   maxGroups?: number;
 }
 
-/** A report string that stands alone (title, test name, file, run label): one line in a code span, never a link. */
+/**
+ * A report string that stands alone (title, test name, file, run label): one line in a code span, never a link. Empty
+ * text is "(empty)": an empty span (two backticks) would pair with the next span's fence and let its text out.
+ */
 function inline(text: string): string {
-  return codeSpan(text.replace(CONTROL, " "));
+  return text ? codeSpan(text.replace(CONTROL, " ")) : "(empty)";
 }
 
 /**

@@ -62,6 +62,9 @@ describe("Markdown", () => {
           file: 'f.spec.ts\r<div><a href="https://evil.example/cr">d</a></div>',
           message: "Error: https://evil.example/e",
         },
+        // An empty name: an empty code span would pair with the file's fence and let the file's text out.
+        { name: "", status: "failed", file: 'a``b https://evil.example/x <img src="https://evil.example/i.png">', message: "Error: the empty name failed here" },
+        { name: "", status: "passed", flaky: true, file: "c``d https://evil.example/y", message: "Error: the empty name flaked there" },
       ]),
     ]);
     expect(r.clusters.length).toBeGreaterThanOrEqual(2);
@@ -82,7 +85,8 @@ describe("Markdown", () => {
     // Outside code, nothing GitHub would autolink or mention is left whole.
     expect(outside).toContain("evil.example");
     expect(outside).not.toMatch(/[a-z]:\/\/|www\.|@[\w.-]|<div/i);
-    expect(html).not.toContain("<div");
+    expect(html).not.toMatch(/<div|<img/);
+    expect(md).toContain("- Example: (empty) (");
   });
 });
 

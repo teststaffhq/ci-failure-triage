@@ -106247,7 +106247,7 @@ function counts(c, totalRuns) {
   return s;
 }
 function inline(text) {
-  return codeSpan(text.replace(CONTROL, " "));
+  return text ? codeSpan(text.replace(CONTROL, " ")) : "(empty)";
 }
 function exportMarkdown(result, options = {}) {
   const { attribution = true, maxGroups = 10 } = options;
