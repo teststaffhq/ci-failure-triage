@@ -21,6 +21,8 @@ function withoutPost(text: string): { rest: string; post: string } {
   const start = text.indexOf("\n// src/post.ts\n");
   if (start < 0) return { rest: text, post: "" };
   const end = text.indexOf("\n// src/", start + 1);
+  // post.ts as the last section would leave no end marker: fail rather than let the rest go unchecked.
+  if (end < 0) throw new Error("dist/cli.js: no section after src/post.ts");
   return { rest: text.slice(0, start) + text.slice(end), post: text.slice(start, end) };
 }
 

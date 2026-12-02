@@ -76,7 +76,8 @@ It sends the run's counts, duration, commit and a link to the CI run, and each t
 duration: **never failure messages, stacks or groups**. The key comes from `TESTSTAFF_API_KEY` only (never from an
 argument) and is never printed; it goes only to `--teststaff-url` (default `https://teststaff.com`; https, or http on
 `localhost`), never through a redirect. Over 2,000 tests or 250 KB, the counts go alone (report each shard on its own).
-A failed post prints a warning and **never changes the exit code**. Without `--post-to-teststaff` the tool makes no
+Give each job or matrix leg its own `--suite` (two posts with the same suite and identical results in one CI run
+are stored once). A failed post prints a warning and **never changes the exit code**. Without `--post-to-teststaff` the tool makes no
 network request.
 
 ## Exit codes

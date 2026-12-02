@@ -81,11 +81,11 @@ async function writeAtomic(path: string, text: string): Promise<void> {
   }
 }
 
-function render(result: Result, opts: Options, suite: string | null, comparison: HistoryComparison | null): string {
+function render(result: Result, opts: Options, suite: string | null, comparison: HistoryComparison | null, posted: boolean): string {
   if (opts.prompt) return exportPrompt(result, { includeTestNames: opts.promptTestNames });
   if (opts.format === "markdown") return exportMarkdown(result, { attribution: opts.attribution });
   if (opts.format === "json") return exportJson(result, { attribution: opts.attribution }) + "\n";
-  return renderText(result, { suite, comparison, posting: opts.postToTestStaff });
+  return renderText(result, { suite, comparison, posted });
 }
 
 export async function main(argv: string[], io: Io): Promise<number> {
@@ -158,8 +158,37 @@ export async function main(argv: string[], io: Io): Promise<number> {
     }
   }
 
+  // The portal post (only when asked), before the output so its footer says whether the run was sent. A failure is
+  // a warning, never an exit code.
+  let posted = false;
+  if (opts.postToTestStaff) {
+    const key = io.env["TESTSTAFF_API_KEY"]?.trim() ?? "";
+    if (!key) io.stderr("warning: --post-to-teststaff: TESTSTAFF_API_KEY is not set; nothing was sent.\n");
+    else {
+      try {
+        const latest = result.runs[result.runs.length - 1]!;
+        const outcome = await postRun({
+          result,
+          suite: suite ?? "tests",
+          commit: opts.commit ?? ciCommit(io.env),
+          runUrl: ciRunUrl(io.env),
+          runId: opts.runId ?? ciRunId(io.env) ?? latest.id,
+          key,
+          base: opts.teststaffUrl,
+          warn: (m) => io.stderr(`warning: ${m}\n`),
+          info: (m) => io.stderr(`${m}\n`),
+          ...(io.fetch ? { fetch: io.fetch } : {}),
+          ...(io.sleep ? { sleep: io.sleep } : {}),
+        });
+        posted = outcome.ok;
+      } catch {
+        io.stderr("warning: the post to TestStaff stopped on an unexpected error; the exit code is unchanged.\n");
+      }
+    }
+  }
+
   // Output.
-  const text = render(result, opts, suite, comparison);
+  const text = render(result, opts, suite, comparison, posted);
   if (outPath) {
     try {
       await writeAtomic(outPath, text);
@@ -167,28 +196,6 @@ export async function main(argv: string[], io: Io): Promise<number> {
       return usage(`The output file ${opts.out} could not be written.`);
     }
   } else io.stdout(text);
-
-  // The portal post (only when asked): a failure is a warning, never an exit code.
-  if (opts.postToTestStaff) {
-    const key = io.env["TESTSTAFF_API_KEY"]?.trim() ?? "";
-    if (!key) io.stderr("warning: --post-to-teststaff: TESTSTAFF_API_KEY is not set; nothing was sent.\n");
-    else {
-      const latest = result.runs[result.runs.length - 1]!;
-      await postRun({
-        result,
-        suite: suite ?? "tests",
-        commit: opts.commit ?? ciCommit(io.env),
-        runUrl: ciRunUrl(io.env),
-        runId: opts.runId ?? ciRunId(io.env) ?? latest.id,
-        key,
-        base: opts.teststaffUrl,
-        warn: (m) => io.stderr(`warning: ${m}\n`),
-        info: (m) => io.stderr(`${m}\n`),
-        ...(io.fetch ? { fetch: io.fetch } : {}),
-        ...(io.sleep ? { sleep: io.sleep } : {}),
-      });
-    }
-  }
 
   // Exit code.
   if (opts.failOn === "failures" && (result.summary.failed_tests > 0 || result.runs.some((r) => r.didNotStart))) return EXIT.failOn;

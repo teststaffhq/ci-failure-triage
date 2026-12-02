@@ -78,7 +78,14 @@ export function ciRunUrl(env: Env): string | null {
   ];
   for (const c of candidates) {
     const v = c?.trim();
-    if (v && v.length <= 500 && /^https:\/\/\S+$/.test(v)) return v;
+    if (!v || v.length > 500 || !/^https:\/\/\S+$/.test(v)) continue;
+    try {
+      const url = new URL(v);
+      // A link with a user name or password in it is never sent or shown.
+      if (url.protocol === "https:" && !url.username && !url.password) return v;
+    } catch {
+      // Not a URL: try the next variable.
+    }
   }
   return null;
 }

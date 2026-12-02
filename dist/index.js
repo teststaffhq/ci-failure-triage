@@ -72725,7 +72725,7 @@ function renderText(result, options) {
     out.push("");
   }
   out.push(
-    options.posting ? "Fixed rules, no AI. The run's counts and test results go to your TestStaff portal; nothing else leaves this machine." : "Fixed rules, no AI. Nothing left this machine."
+    options.posted ? "Fixed rules, no AI. The run's counts and test results were sent to your TestStaff portal; nothing else left this machine." : "Fixed rules, no AI. Nothing left this machine."
   );
   return out.join("\n") + "\n";
 }

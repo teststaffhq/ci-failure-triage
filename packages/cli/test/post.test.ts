@@ -83,7 +83,7 @@ describe("--post-to-teststaff", () => {
     expect(s.headers["idempotency-key"]).toBe(idempotencyKey("123456-2", "unit", expected));
     expect(s.headers["idempotency-key"]).toMatch(/^123456-2-[0-9a-f]{16}$/);
     expect(r.stderr).toContain("Sent the run to TestStaff (127.0.0.1:");
-    expect(r.stdout).toContain("The run's counts and test results go to your TestStaff portal");
+    expect(r.stdout).toContain("The run's counts and test results were sent to your TestStaff portal");
     expect(r.stdout + r.stderr).not.toContain(KEY);
     expect(r.stdout + r.stderr).not.toContain("k".repeat(43));
   });
@@ -167,9 +167,55 @@ describe("--post-to-teststaff", () => {
     await new Promise<void>((done) => closed.listen(0, "127.0.0.1", done));
     const port = (closed.address() as AddressInfo).port;
     await new Promise<void>((done) => closed.close(() => done()));
-    const r = await run(["--post-to-teststaff", "--teststaff-url", `http://127.0.0.1:${port}`, REPORT], { env: { TESTSTAFF_API_KEY: KEY }, ...noSleep });
+    const waits: number[] = [];
+    const r = await run(["--post-to-teststaff", "--teststaff-url", `http://127.0.0.1:${port}`, REPORT], { env: { TESTSTAFF_API_KEY: KEY }, sleep: async (ms) => void waits.push(ms) });
     expect(r.code).toBe(0);
+    expect(waits).toEqual([2000]);
+    expect(r.stderr.match(/could not be reached/g)).toHaveLength(1);
     expect(r.stderr).toContain(`TestStaff (127.0.0.1:${port}) could not be reached.`);
+    // The footer does not claim a post that failed.
+    expect(r.stdout).toContain("Nothing left this machine.");
+    expect(r.stdout).not.toContain("TestStaff portal");
+  });
+
+  it("a Retry-After date, a negative one, and a 5xx followed by a 4xx", async () => {
+    const waits: number[] = [];
+    const sleep = async (ms: number) => void waits.push(ms);
+    answers = [{ status: 503, headers: { "retry-after": new Date(Date.now() + 10_000).toUTCString() } }, { status: 201 }];
+    expect((await postWith(GH, [], { sleep })).code).toBe(0);
+    expect(waits[0]).toBeGreaterThan(5_000);
+    expect(waits[0]).toBeLessThanOrEqual(10_000);
+    answers = [{ status: 503, headers: { "retry-after": "-5" } }, { status: 400, body: { fields: { suite: "x" } } }];
+    const r = await postWith(GH, [], { sleep });
+    expect(waits[1]).toBe(2000);
+    expect(r.code).toBe(0);
+    expect(r.stderr).toContain("TestStaff refused the run's data (400) (suite).");
+    expect(seen).toHaveLength(4);
+  });
+
+  it("a key longer than the portal takes is not sent", async () => {
+    const r = await run(["--post-to-teststaff", "--teststaff-url", base, REPORT], { env: { TESTSTAFF_API_KEY: `tsk_ab12cd34_${"k".repeat(200)}` } });
+    expect(r.stderr).toContain("does not look like a TestStaff key");
+    expect(seen).toEqual([]);
+  });
+
+  it("an error inside the post (here: the warning itself throws) never escapes it", async () => {
+    const { postRun } = await import("../src/post");
+    const result = await analyze([asPageFile(REPORT)]);
+    const outcome = await postRun({
+      result,
+      suite: "x",
+      commit: null,
+      runUrl: null,
+      runId: "1",
+      key: "not-a-key",
+      base: teststaffBase(base)!,
+      warn: () => {
+        throw new Error("boom");
+      },
+      info: () => undefined,
+    });
+    expect(outcome).toEqual({ ok: false });
   });
 
   it("without TESTSTAFF_API_KEY, or with something that is not a TestStaff key, nothing is sent", async () => {
@@ -218,5 +264,18 @@ describe("--teststaff-url", () => {
   it("the path of the URL is replaced by the endpoint's", async () => {
     await run(["--post-to-teststaff", "--teststaff-url", `${base}/somewhere/else`, REPORT], { env: { TESTSTAFF_API_KEY: KEY } });
     expect(seen[0]!.url).toBe("/api/ingest/test-runs");
+  });
+});
+
+describe("the run link", () => {
+  it("GitHub's, else another CI's; only https without a user name or password", async () => {
+    const { ciRunUrl } = await import("../src/ci-env");
+    expect(ciRunUrl(GH)).toBe("https://github.com/example/app/actions/runs/123456");
+    expect(ciRunUrl({ CI_JOB_URL: "https://gitlab.example/g/p/-/jobs/9" })).toBe("https://gitlab.example/g/p/-/jobs/9");
+    expect(ciRunUrl({ CI_JOB_URL: "https://[", CIRCLE_BUILD_URL: "https://circleci.com/gh/o/r/5" })).toBe("https://circleci.com/gh/o/r/5");
+    expect(ciRunUrl({ CI_JOB_URL: "https://user:secret@gitlab.example/j/1" })).toBeNull();
+    expect(ciRunUrl({ CI_JOB_URL: "http://gitlab.example/j/1" })).toBeNull();
+    expect(ciRunUrl({ ...GH, GITHUB_REPOSITORY: "a/b/../c" })).toBeNull();
+    expect(ciRunUrl({})).toBeNull();
   });
 });

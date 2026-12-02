@@ -85,9 +85,13 @@ function fieldNames(body: unknown): string {
 function retryWait(response: Response): number | null {
   const header = response.headers.get("retry-after");
   if (header === null) return DEFAULT_RETRY_WAIT_MS;
-  const seconds = Number(header.trim());
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000 <= MAX_RETRY_WAIT_MS ? seconds * 1000 : null;
-  const at = Date.parse(header);
+  const text = header.trim();
+  if (/^-?\d+(\.\d+)?$/.test(text)) {
+    const seconds = Number(text);
+    if (seconds < 0) return DEFAULT_RETRY_WAIT_MS;
+    return seconds * 1000 <= MAX_RETRY_WAIT_MS ? seconds * 1000 : null;
+  }
+  const at = Date.parse(text);
   if (Number.isNaN(at)) return DEFAULT_RETRY_WAIT_MS;
   const ms = Math.max(0, at - Date.now());
   return ms <= MAX_RETRY_WAIT_MS ? ms : null;
@@ -95,11 +99,24 @@ function retryWait(response: Response): number | null {
 
 /** Posts the run. Never throws; every failure is one warning in the tool's own words. */
 export async function postRun(req: PostRequest): Promise<PostOutcome> {
+  try {
+    return await post(req);
+  } catch {
+    try {
+      req.warn("The post to TestStaff stopped on an unexpected error. The run was not sent to TestStaff; the exit code is unchanged.");
+    } catch {
+      // The warning itself failed: nothing more to say.
+    }
+    return { ok: false };
+  }
+}
+
+async function post(req: PostRequest): Promise<PostOutcome> {
   const fail = (message: string): PostOutcome => {
     req.warn(`${message} The run was not sent to TestStaff; the exit code is unchanged.`);
     return { ok: false };
   };
-  if (!TESTSTAFF_KEY.test(req.key)) return fail("TESTSTAFF_API_KEY does not look like a TestStaff key (tsk_…): check the secret.");
+  if (req.key.length > 200 || !TESTSTAFF_KEY.test(req.key)) return fail("TESTSTAFF_API_KEY does not look like a TestStaff key (tsk_…): check the secret.");
 
   const payload = ingestBody(req.result, { suite: req.suite, commit: req.commit, runUrl: req.runUrl });
   if (payload.otherRuns) req.warn(`${payload.otherRuns + 1} runs were read; TestStaff gets the latest one (--runs single reads all as one).`);
@@ -139,7 +156,7 @@ export async function postRun(req: PostRequest): Promise<PostOutcome> {
       return fail(`TestStaff (${host}) could not be reached.`);
     }
     const status = response.status;
-    if (status === 200 || status === 201) {
+    if (status >= 200 && status < 300) {
       await response.body?.cancel().catch(() => undefined);
       req.info(status === 200 ? `TestStaff already had this run (${host}).` : `Sent the run to TestStaff (${host}).`);
       return { ok: true, duplicate: status === 200 };

@@ -106,6 +106,10 @@ describe("zero network requests on every fixture", () => {
       ALL_FIXTURES.forEach((f, i) => copyFileSync(fx(f), join(t.dir, "all", `${i}-${f.split("/").pop()}`)));
       expect((await run(["--out", join(t.dir, "out.md"), "--format", "markdown", join(t.dir, "all")])).code).toBe(0);
       expect((await run([`${t.dir.replace(/\\/g, "/")}/all/**/*.xml`])).code).toBe(0);
+      // A TestStaff key in the environment without --post-to-teststaff (as in a job that sets it for another step).
+      const key = `tsk_ab12cd34_${"k".repeat(43)}`;
+      expect((await run([fx(ALL_FIXTURES[0]!)], { env: { TESTSTAFF_API_KEY: key, GITHUB_RUN_ID: "1" } })).code).toBe(0);
+      expect((await run(["--format", "json", "--history", join(t.dir, "h2.json"), fx(ALL_FIXTURES[1]!)], { env: { TESTSTAFF_API_KEY: key } })).code).toBe(0);
       // Asked to post, but without a key (or with one that is not TestStaff's): still nothing leaves.
       expect((await run(["--post-to-teststaff", fx(ALL_FIXTURES[0]!)], { env: {} })).code).toBe(0);
       expect((await run(["--post-to-teststaff", fx(ALL_FIXTURES[0]!)], { env: { TESTSTAFF_API_KEY: "not-a-key" } })).code).toBe(0);
